@@ -1,6 +1,19 @@
 // scripts/import-products.mjs
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+
+// 手动加载 .env.local（纯 node 脚本不会自动读取）
+const _root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const _envFile = resolve(_root, ".env.local");
+if (existsSync(_envFile)) {
+  for (const _line of readFileSync(_envFile, "utf8").split(/\r?\n/)) {
+    const _m = _line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (_m && process.env[_m[1]] === undefined) process.env[_m[1]] = _m[2].trim();
+  }
+}
+
 const service = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const csv = readFileSync(process.argv[2], "utf8");
 const [head, ...lines] = csv.trim().split(/\r?\n/);
