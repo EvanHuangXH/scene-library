@@ -23,8 +23,8 @@
   --gray-bg:     #F1F0ED;  --gray-text:     #8B8984;
 
   /* type */
-  --font-sans:   "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
-  --font-serif:  "Newsreader", "Noto Serif SC", Georgia, "Songti SC", "SimSun", serif;
+  --font-sans:   var(--font-manrope), "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  --font-serif:  var(--font-newsreader), "Noto Serif SC", Georgia, "Songti SC", "SimSun", serif;
   --font-mono:   "SF Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
 
   /* structure */
@@ -64,3 +64,34 @@ p { margin: 0; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #d9d7d1; border-radius: 999px; border: 2px solid var(--canvas); }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; padding: 0 18px;
+  border-radius: var(--radius-sm);
+  font-size: 14px; font-weight: 600;
+  border: 1px solid transparent;
+  transition: background .15s, transform .15s, border-color .15s, color .15s;
+  white-space: nowrap;
+}
+.btn svg { width: 17px; height: 17px; }
+.btn:active { transform: scale(.98); }
+.btn-dark { background: #161616; color: #fff; }
+.btn-dark:hover { background: #333333; }
+.btn-ghost { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn-ghost:hover { border-color: #d6d4cf; background: #fbfbfa; }
+.btn-sm { height: 34px; padding: 0 13px; font-size: 13px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn[disabled]:active { transform: none; }
+
+/* ---------- login ---------- */
+.login { max-width: 400px; margin: 0 auto; padding: 80px var(--pad); display: flex; flex-direction: column; gap: 16px; }
+.login h1 { font-family: var(--font-serif); font-size: 30px; font-weight: 500; margin-bottom: 8px; }
+.login input {
+  height: 44px; padding: 0 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+.login input:focus { outline: none; border-color: #d6d4cf; }
+.err { color: var(--red-text); font-size: 13px; }
