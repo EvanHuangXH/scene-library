@@ -1,0 +1,66 @@
+/* ============================================================
+   Scene Library — Premium Utilitarian Minimalism
+   Warm monochrome · editorial serif · 1px hairlines · muted pastels
+   Tokens ported from 002-Scene-set/prototype/css/style.css
+   ============================================================ */
+
+:root {
+  /* palette */
+  --canvas:      #F7F6F3;
+  --surface:     #FFFFFF;
+  --surface-2:   #FBFBFA;
+  --border:      #EAEAEA;
+  --border-soft: rgba(0, 0, 0, 0.06);
+
+  --text:        #161616;
+  --text-2:      #787774;
+  --text-3:      #B0AEA9;
+
+  --red-bg:      #FDEBEC;  --red-text:      #9F2F2D;
+  --blue-bg:     #E1F3FE;  --blue-text:     #1F6C9F;
+  --green-bg:    #EDF3EC;  --green-text:    #346538;
+  --yellow-bg:   #FBF3DB;  --yellow-text:   #956400;
+  --gray-bg:     #F1F0ED;  --gray-text:     #8B8984;
+
+  /* type */
+  --font-sans:   "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  --font-serif:  "Newsreader", "Noto Serif SC", Georgia, "Songti SC", "SimSun", serif;
+  --font-mono:   "SF Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+
+  /* structure */
+  --radius: 10px;
+  --radius-sm: 6px;
+  --maxw: 1240px;
+  --pad: clamp(20px, 4vw, 40px);
+
+  --shadow-hover: 0 2px 10px rgba(0, 0, 0, 0.05);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---------- reset ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--text);
+  background: var(--canvas);
+  line-height: 1.6;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; border: none; background: none; }
+input { font-family: inherit; }
+h1, h2, h3, h4 { margin: 0; font-weight: 500; }
+p { margin: 0; }
+
+/* ---------- layout ---------- */
+.wrap { max-width: var(--maxw); margin: 0 auto; padding-left: var(--pad); padding-right: var(--pad); }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #d9d7d1; border-radius: 999px; border: 2px solid var(--canvas); }
+::-webkit-scrollbar-track { background: transparent; }
