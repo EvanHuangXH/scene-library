@@ -82,8 +82,8 @@ export function MySetsGrid({ initialCards, initialFilter, isAdmin }: {
                             {isAdmin && <button className="btn btn-sm btn-ghost danger" onClick={() => purge(c.id)}>永久删除</button>}
                           </>)
                         : (<>
-                            <button className="btn btn-sm btn-ghost" onClick={(e) => { e.stopPropagation(); toast("编辑", "Phase 3 上线"); }}>编辑</button>
-                            <button className="btn btn-sm btn-ghost danger" onClick={(e) => { e.stopPropagation(); setStatus(c.id, "trash"); }}>移入回收站</button>
+                            <button className="btn btn-sm btn-ghost" onClick={(e) => { e.preventDefault(); e.stopPropagation(); toast("编辑", "Phase 3 上线"); }}>编辑</button>
+                            <button className="btn btn-sm btn-ghost danger" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setStatus(c.id, "trash"); }}>移入回收站</button>
                           </>)}
                     </div>
                   </div>
