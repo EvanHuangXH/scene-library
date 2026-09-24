@@ -31,6 +31,14 @@ const login = async (email) => {
   return c;
 };
 
+// 清理上次运行遗留的测试用户（使脚本可重跑）
+const { data: existingUsers } = await service.auth.admin.listUsers({ page: 1, perPage: 1000 });
+for (const u of existingUsers.users) {
+  if (["a@test.local", "b@test.local", "admin@test.local"].includes(u.email)) {
+    await service.auth.admin.deleteUser(u.id);
+  }
+}
+
 const designerA = await mkUser("a@test.local", { name: "A" });
 const designerB = await mkUser("b@test.local", { name: "B" });
 const admin = await mkUser("admin@test.local", { name: "Admin" });
@@ -54,12 +62,14 @@ assert(!e1, "designer 可创建自己的套图");
 // B 看不到 A 的 draft，也改不了
 const { data: rowsB } = await cb.from("scene_sets").select("*").eq("id", set.id);
 assert(rowsB.length === 0, "designer 看不到他人 draft");
-const { error: e2 } = await cb.from("scene_sets").update({ name: "hacked" }).eq("id", set.id);
-assert(e2, "designer 不能改他人套图");
+await cb.from("scene_sets").update({ name: "hacked" }).eq("id", set.id);
+const { data: afterUpdate } = await service.from("scene_sets").select("name").eq("id", set.id).single();
+assert(afterUpdate && afterUpdate.name === "Test", "designer 不能改他人套图");
 
 // B 不能硬删 A 的套图
-const { error: e3 } = await cb.from("scene_sets").delete().eq("id", set.id);
-assert(e3, "designer 不能硬删");
+await cb.from("scene_sets").delete().eq("id", set.id);
+const { data: afterDelete } = await service.from("scene_sets").select("id").eq("id", set.id).single();
+assert(afterDelete !== null, "designer 不能硬删");
 
 // A 不能把自己的 role 改成 admin
 const { error: e4 } = await ca.from("profiles").update({ role: "admin" }).eq("id", designerA);
