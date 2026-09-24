@@ -21,7 +21,8 @@ const pw = "TestPass!2345";
 const assert = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok:", m); };
 
 const mkUser = async (email, meta) => {
-  const { data } = await service.auth.admin.createUser({ email, password: pw, email_confirm: true, user_metadata: meta });
+  const { data, error } = await service.auth.admin.createUser({ email, password: pw, email_confirm: true, user_metadata: meta });
+  if (error) throw new Error(`createUser ${email}: ${error.message}`);
   return data.user.id;
 };
 const login = async (email) => {
@@ -31,21 +32,19 @@ const login = async (email) => {
   return c;
 };
 
-// 清理上次运行遗留的测试用户（使脚本可重跑）
-const { data: existingUsers } = await service.auth.admin.listUsers({ page: 1, perPage: 1000 });
-for (const u of existingUsers.users) {
-  if (["a@test.local", "b@test.local", "admin@test.local"].includes(u.email)) {
-    await service.auth.admin.deleteUser(u.id);
-  }
-}
+// 每次运行用带时间戳的邮箱，避免与上次遗留的用户冲突（遗留的 @test.local 用户可在 Dashboard 手动清理）
+const run = Date.now();
+const emailA = `a-${run}@test.local`;
+const emailB = `b-${run}@test.local`;
+const emailAdmin = `admin-${run}@test.local`;
 
-const designerA = await mkUser("a@test.local", { name: "A" });
-const designerB = await mkUser("b@test.local", { name: "B" });
-const admin = await mkUser("admin@test.local", { name: "Admin" });
+const designerA = await mkUser(emailA, { name: "A" });
+const designerB = await mkUser(emailB, { name: "B" });
+const admin = await mkUser(emailAdmin, { name: "Admin" });
 await service.from("profiles").update({ role: "admin" }).eq("id", admin);
 
-const ca = await login("a@test.local");
-const cb = await login("b@test.local");
+const ca = await login(emailA);
+const cb = await login(emailB);
 
 // 先由 service 插入一个真实产品供 FK 引用（sku 已存在则复用）
 const { data: prod, error: pe } = await service
@@ -76,7 +75,7 @@ const { error: e4 } = await ca.from("profiles").update({ role: "admin" }).eq("id
 assert(e4, "designer 不能自改 role");
 
 // admin 能硬删
-const { error: e5 } = await (await login("admin@test.local")).from("scene_sets").delete().eq("id", set.id);
+const { error: e5 } = await (await login(emailAdmin)).from("scene_sets").delete().eq("id", set.id);
 assert(!e5, "admin 可硬删");
 
 // 清理测试产品（best-effort，失败不影响结论）
