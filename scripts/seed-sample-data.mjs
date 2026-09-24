@@ -31,7 +31,8 @@ const sophia = await ensureUser("sophia-seed@example.local", "苏晴");
 const { data: admins } = await service.from("profiles").select("id").eq("role", "admin").limit(1);
 let admin = admins?.[0]?.id;
 if (!admin) admin = await ensureUser("admin-seed@example.local", "管理员");
-await service.from("profiles").update({ role: "admin" }).eq("id", admin);
+const { error: ae } = await service.from("profiles").update({ role: "admin" }).eq("id", admin);
+if (ae) throw ae;
 
 const products = [
   { sku: "BL001", code: "BL-001", name: "Personalized Sherpa Blanket", name_zh: "雪貂绒毯", category: "Blanket", default_format: "current", keywords: ["sherpa","blanket","personalized","cozy","fleece"], zh: ["雪貂绒毯","定制毯子","绒毯","毛毯","毯子"], historical_skus: ["BL-001","BL001A"], historical_names: [] },
