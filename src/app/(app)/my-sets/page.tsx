@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/auth";
 import { cardSelect, mapCardRow } from "@/lib/cards";
@@ -7,9 +8,10 @@ export default async function MySetsPage({ searchParams }: { searchParams: Promi
   const { filter } = await searchParams;
   const supabase = await createClient();
   const { user, profile } = await getUser();
+  if (!user) redirect("/login");
   const { data: sets } = await supabase
     .from("scene_sets").select(cardSelect)
-    .eq("designer_id", user!.id)
+    .eq("designer_id", user.id)
     .order("updated_at", { ascending: false });
   const cards = (sets ?? []).map(mapCardRow);
   const counts = {
