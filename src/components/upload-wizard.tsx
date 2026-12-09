@@ -78,9 +78,11 @@ export function UploadWizard({ products }: { products: WizardProduct[] }) {
     setItems((prev) => prev.map((x) => (x.seq === it.seq ? { ...x, status: "uploading", progress: 0, error: undefined } : x)));
     try {
       const contentType = contentTypeOf(it.file) || "image/jpeg";
+      // 注意：onProgress 在 presignAndPut 未返回时就会被 XHR 进度事件调用，
+      // 不能引用下方才赋值的 key（TDZ）；key 只在收尾时用到，进度回调只更新 progress。
       const { key } = await presignAndPut({
         setId, seq: it.seq, kind: "sq", filename: it.filename, contentType, blob: it.file,
-        onProgress: (p) => setItems((prev) => prev.map((x) => (x.seq === it.seq ? { ...x, key, progress: p } : x))),
+        onProgress: (p) => setItems((prev) => prev.map((x) => (x.seq === it.seq ? { ...x, progress: p } : x))),
       });
       let thumbKey = "";
       try {
@@ -124,9 +126,10 @@ export function UploadWizard({ products }: { products: WizardProduct[] }) {
     setPsd(state);
     try {
       const contentType = contentTypeOf(file) || "application/octet-stream";
+      // 同 sq 上传：进度回调不得引用下方才赋值的 key（TDZ）
       const { key } = await presignAndPut({
         setId, seq: 1, kind: "psd", filename: file.name, contentType, blob: file,
-        onProgress: (p) => setPsd((prev) => (prev ? { ...prev, key, progress: p } : prev)),
+        onProgress: (p) => setPsd((prev) => (prev ? { ...prev, progress: p } : prev)),
       });
       setPsd((prev) => (prev ? { ...prev, key, status: "done", progress: 1 } : prev));
     } catch (e) {
