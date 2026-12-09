@@ -141,6 +141,20 @@ if (prodId) {  const fin = (body) => api(lisa, "/api/upload/finalize", { method:
   const p4 = await api(lisa, `/api/sets/${lisaDraft.id}/publish`, { method: "POST" });
   assert(p4.status === 409, "publish 无场景草稿 → 409");
 
+  // ---------- edit 权限与校验（Phase 6） ----------
+  const ed401 = await fetch(`${BASE}/api/sets/${seedSet}/edit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  assert(ed401.status === 401, "edit 未登录 → 401");
+  const ed403 = await api(sophia, `/api/sets/${seedSet}/edit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "hack", name_zh: "", format: "current" }) });
+  assert(ed403.status === 403, "edit 他人套图 → 403");
+  const ed400 = await api(lisa, `/api/sets/${seedSet}/edit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: " ", name_zh: "", format: "current" }) });
+  assert(ed400.status === 400, "edit 空 name → 400");
+  const ed200 = await api(lisa, `/api/sets/${lisaDraft.id}/edit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Renamed Draft", name_zh: "改名草稿", format: "legacy" }) });
+  assert(ed200.status === 200, "edit 本人草稿 → 200");
+  if (service) {
+    const { data: renamed } = await service.from("scene_sets").select("name, name_zh, format").eq("id", lisaDraft.id).single();
+    assert(renamed && renamed.name === "Renamed Draft" && renamed.name_zh === "改名草稿" && renamed.format === "legacy", "edit 落库生效（name/name_zh/format 已改）");
+  }
+
   // ---------- 清理（service 可硬删套图） ----------
   if (service) {
     await service.from("scene_sets").delete().in("id", [lisaDraft.id, sophiaDraft.id]);

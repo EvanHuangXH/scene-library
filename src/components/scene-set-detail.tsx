@@ -42,6 +42,11 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, ps
   const psdRef = useRef<HTMLInputElement>(null);
   const [psdBusy, setPsdBusy] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editNameZh, setEditNameZh] = useState("");
+  const [editFormat, setEditFormat] = useState<"current" | "legacy">("current");
+  const [editSaving, setEditSaving] = useState(false);
 
   useEffect(() => {
     try {
@@ -128,20 +133,72 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, ps
     }
   }
 
+  // Phase 6：元信息编辑（设计 §3.2）
+  function startEdit() {
+    setEditName(card.name);
+    setEditNameZh(card.name_zh ?? "");
+    setEditFormat(card.format);
+    setEditing(true);
+  }
+  async function saveEdit() {
+    if (!editName.trim()) { toast("名称不能为空"); return; }
+    setEditSaving(true);
+    try {
+      const res = await fetch(`/api/sets/${card.id}/edit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: editName.trim(), name_zh: editNameZh.trim() || null, format: editFormat }),
+      });
+      const data = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok) { toast("保存失败", String(data.error ?? `HTTP ${res.status}`)); return; }
+      toast("已保存");
+      setEditing(false);
+      router.refresh();
+    } catch (e) {
+      toast("保存失败", e instanceof Error ? e.message : "网络错误");
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
   return (
     <>
       <div className="scene-header">
         <Link className="back-link" href={`/products/${productId}`}><IconArrowLeft /><span>返回 {card.product_name}</span></Link>
         <div className="scene-title-row">
-          <div>
-            <h1 className="scene-title">{card.name_zh || card.name}</h1>
-            <div className="scene-meta">
-              <span className="mono">{card.name}</span><span className="sep">·</span>
-              <span>设计 <b>{card.designer_name}</b></span><span className="sep">·</span>
-              <span>{card.scene_count} 个场景</span><span className="sep">·</span>
-              <FormatBadge format={card.format} /><PsdBadge present={card.psd_present} />
+          {editing ? (
+            <div className="scene-edit">
+              <label className="upw-field">
+                名称 *
+                <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="如 Pet Birthday Party" />
+              </label>
+              <label className="upw-field">
+                中文名
+                <input value={editNameZh} onChange={(e) => setEditNameZh(e.target.value)} placeholder="如 宠物生日派对" />
+              </label>
+              <div className="upw-field">
+                版式
+                <div className="upw-radio-row">
+                  <label className="upw-radio"><input type="radio" checked={editFormat === "current"} onChange={() => setEditFormat("current")} /> 现行（下载附带 9:16）</label>
+                  <label className="upw-radio"><input type="radio" checked={editFormat === "legacy"} onChange={() => setEditFormat("legacy")} /> 旧版（仅 1:1）</label>
+                </div>
+              </div>
+              <div className="scene-edit-actions">
+                <button className="btn btn-sm btn-ghost" onClick={() => setEditing(false)}>取消</button>
+                <button className="btn btn-sm btn-dark" disabled={editSaving} onClick={() => void saveEdit()}>{editSaving ? "保存中…" : "保存"}</button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div>
+              <h1 className="scene-title">{card.name_zh || card.name}</h1>
+              <div className="scene-meta">
+                <span className="mono">{card.name}</span><span className="sep">·</span>
+                <span>设计 <b>{card.designer_name}</b></span><span className="sep">·</span>
+                <span>{card.scene_count} 个场景</span><span className="sep">·</span>
+                <FormatBadge format={card.format} /><PsdBadge present={card.psd_present} />
+              </div>
+            </div>
+          )}
           <div className="scene-actions">
             {psdUrl
               ? <a className="btn btn-ghost" href={psdUrl}><IconDownload /><span>下载 PSD</span></a>
@@ -159,7 +216,7 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, ps
                     {publishing ? "发布中…" : "发布"}
                   </button>
                 )}
-                <button className="btn btn-ghost" onClick={() => toast("编辑", "后续版本上线")}>编辑</button>
+                <button className="btn btn-ghost" disabled={editing} onClick={startEdit}>编辑</button>
               </>
             )}
             {!isMine && <button className="btn btn-ghost" disabled title="仅作者可编辑"><IconLock />编辑</button>}
