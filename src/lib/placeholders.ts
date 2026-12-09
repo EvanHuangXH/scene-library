@@ -3,7 +3,7 @@ export const img = (seed: string, w: number, h: number) =>
 
 export const coverUrl = (code: string) => img(code, 600, 600);
 
-export type Scene = { number: number; code: string; square: string; wide: string | null };
+export type Scene = { number: number; code: string; square: string; wide: string | null; squareDownload?: string | null };
 
 export function scenesFor(code: string, sceneCount: number, format: "current" | "legacy"): Scene[] {
   const arr: Scene[] = [];

@@ -6,15 +6,34 @@ import { scenesFor, type Scene } from "@/lib/placeholders";
 import { FormatBadge, PsdBadge } from "./badges";
 import { IconArrowLeft, IconDownload, IconCheck, IconX, IconChevronLeft, IconChevronRight, IconLock } from "./icons";
 import { toast } from "./toast";
-import { presignAndPut } from "@/lib/upload-client";
+import { presignAndPut, xhrDownload } from "@/lib/upload-client";
 import { RECENT_KEY, type RecentMeta } from "@/lib/recent";
 import type { SceneSetCardData } from "@/lib/cards";
 
-type Props = { card: SceneSetCardData; productId: string; isMine: boolean; scenes: Scene[] | null };
+type Props = { card: SceneSetCardData; productId: string; isMine: boolean; scenes: Scene[] | null; psdUrl: string | null };
 
 const PSD_LIMIT = 1024 * 1024 * 1024;
 
-export function SceneSetDetail({ card, productId, isMine, scenes: realScenes }: Props) {
+/** 触发下载：跨域签名 URL 靠其 Content-Disposition: attachment 生效；blob 走同源 objectURL。 */
+function triggerDownloadUrl(url: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+function triggerDownloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, psdUrl }: Props) {
   // 真实文件（scene_files，服务端已签名）优先；无文件的种子套图用 picsum 占位
   const scenes = realScenes && realScenes.length ? realScenes : scenesFor(card.code, card.scene_count, card.format);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -39,7 +58,36 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes }: 
       return n;
     });
   }
-  const dlToast = (label: string) => toast("下载功能将在 Phase 5 上线", label);
+  const [zipBusy, setZipBusy] = useState<{ target: "all" | "selected"; label: string } | null>(null);
+
+  function downloadSingle(i: number) {
+    const sc = scenes[i];
+    if (sc?.squareDownload) triggerDownloadUrl(sc.squareDownload);
+    else toast("示例套图无源文件");
+  }
+
+  async function downloadZip(indices: number[], target: "all" | "selected") {
+    const chosen = indices.map((i) => scenes[i]).filter((s): s is Scene => !!s?.squareDownload);
+    if (chosen.length === 0) { toast("示例套图无源文件"); return; }
+    setZipBusy({ target, label: `0/${chosen.length}` });
+    try {
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      let done = 0;
+      for (const sc of chosen) {
+        const buf = await xhrDownload(sc.squareDownload!);
+        zip.file(`${sc.code}.jpg`, buf);
+        done += 1;
+        setZipBusy({ target, label: `${done}/${chosen.length}` });
+      }
+      const blob = await zip.generateAsync({ type: "blob" });
+      triggerDownloadBlob(blob, `${card.code}_scenes.zip`);
+    } catch {
+      toast("打包失败", "链接可能已过期，请刷新页面后重试");
+    } finally {
+      setZipBusy(null);
+    }
+  }
 
   async function uploadPsd(file: File) {
     if (file.size > PSD_LIMIT) { toast("PSD 太大", "超过 1GB 上限"); return; }
@@ -95,10 +143,12 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes }: 
             </div>
           </div>
           <div className="scene-actions">
-            <button className="btn btn-ghost" onClick={() => dlToast(`${card.name}.psd`)} disabled={!card.psd_present} title={card.psd_present ? "" : "无 PSD"}>
-              <IconDownload /><span>{card.psd_present ? "下载 PSD" : "无 PSD"}</span>
+            {psdUrl
+              ? <a className="btn btn-ghost" href={psdUrl}><IconDownload /><span>下载 PSD</span></a>
+              : <button className="btn btn-ghost" disabled title="无 PSD"><IconDownload /><span>无 PSD</span></button>}
+            <button className="btn btn-dark" disabled={zipBusy !== null} onClick={() => void downloadZip(scenes.map((_, i) => i), "all")}>
+              <IconDownload /><span>{zipBusy?.target === "all" ? `打包中 (${zipBusy.label})` : "下载全部场景"}</span>
             </button>
-            <button className="btn btn-dark" onClick={() => dlToast(`全部 ${card.scene_count} 个场景`)}><IconDownload /><span>下载全部场景</span></button>
             {isMine && (
               <>
                 <button className="btn btn-ghost" disabled={psdBusy} onClick={() => psdRef.current?.click()}>
@@ -135,7 +185,7 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes }: 
                 <input type="checkbox" checked={selected.has(i)} onChange={() => toggle(i)} />
                 <IconCheck />
               </label>
-              <button className="scene-tile-dl" title="下载" onClick={(e) => { e.stopPropagation(); dlToast(sc.code); }}>
+              <button className="scene-tile-dl" title="下载" onClick={(e) => { e.stopPropagation(); downloadSingle(i); }}>
                 <IconDownload />
               </button>
             </div>
@@ -150,7 +200,9 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes }: 
       <div className={`selection-bar ${selected.size ? "show" : ""}`}>
         <span className="count">{selected.size ? `${selected.size} 已选` : ""}</span>
         <button className="clear" onClick={() => setSelected(new Set())}>清空</button>
-        <button className="btn btn-sm" onClick={() => dlToast(`${selected.size} 个场景`)}>下载已选{selected.size ? ` (${selected.size})` : ""}</button>
+        <button className="btn btn-sm" disabled={zipBusy !== null} onClick={() => void downloadZip([...selected], "selected")}>
+          {zipBusy?.target === "selected" ? `打包中 (${zipBusy.label})` : `下载已选${selected.size ? ` (${selected.size})` : ""}`}
+        </button>
       </div>
 
       {lb != null && (
@@ -158,7 +210,7 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes }: 
           onClose={() => setLb(null)}
           onPrev={() => setLb((lb + scenes.length - 1) % scenes.length)}
           onNext={() => setLb((lb + 1) % scenes.length)}
-          onDownload={() => dlToast(scenes[lb].code)} />
+          onDownload={() => downloadSingle(lb)} />
       )}
     </>
   );

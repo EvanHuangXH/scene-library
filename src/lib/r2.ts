@@ -48,6 +48,18 @@ export async function presignGet(key: string, expiresIn = 3600): Promise<string>
   return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn });
 }
 
+/** 预签名下载：附 Content-Disposition: attachment 强制下载（跨域 <a download> 无效，disposition 纳入签名；Phase 5 设计 §3.1）。 */
+export async function presignDownload(key: string, filename: string, expiresIn = 3600): Promise<string> {
+  const { client, bucket } = getR2();
+  const safe = filename.replace(/["\\\r\n]/g, "_");
+  const command = new GetObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    ResponseContentDisposition: `attachment; filename="${safe}"`,
+  });
+  return getSignedUrl(client, command, { expiresIn });
+}
+
 /** HEAD 对象：不存在返回 null；存在返回长度与 Content-Type（finalize/补传 PSD 的合规校验用）。 */
 export async function headObject(key: string): Promise<{ contentLength: number; contentType: string | undefined } | null> {
   const { client, bucket } = getR2();

@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/auth";
 import { mapCardRow, type SceneSetCardData } from "@/lib/cards";
-import { presignGet } from "@/lib/r2";
+import { presignGet, presignDownload } from "@/lib/r2";
 import type { Scene } from "@/lib/placeholders";
 import { SceneSetDetail } from "@/components/scene-set-detail";
 
@@ -19,7 +19,7 @@ export default async function SceneSetPage({ params }: { params: Promise<{ id: s
   const card: SceneSetCardData = mapCardRow(data);
   const isMine = user != null && data.designer_id === user.id;
 
-  // 真实文件（scene_files）优先并签发 1h 签名 URL；无文件的种子套图在组件里回退 picsum 占位（设计 §5.5）
+  // 真实文件（scene_files）优先：每张 sq 双签名（inline 展示 + attachment 下载，Phase 5 设计 §3.1）
   const { data: files } = await supabase
     .from("scene_files")
     .select("scene_number, storage_path")
@@ -30,19 +30,27 @@ export default async function SceneSetPage({ params }: { params: Promise<{ id: s
     scenes = [];
     for (const f of files) {
       const n = f.scene_number ?? scenes.length + 1;
+      const code = `SC-${card.code}-${String(n).padStart(2, "0")}`;
       scenes.push({
         number: n,
-        code: `SC-${card.code}-${String(n).padStart(2, "0")}`,
+        code,
         square: await presignGet(f.storage_path),
         wide: null,
+        squareDownload: await presignDownload(f.storage_path, `${code}.jpg`),
       });
     }
   }
 
+  // PSD 下载 URL（Phase 5 设计 §3.2；无 PSD 行则为 null，按钮禁用）
+  const { data: psdRow } = await supabase
+    .from("scene_files").select("storage_path")
+    .eq("scene_set_id", id).eq("type", "psd").maybeSingle();
+  const psdUrl = psdRow?.storage_path ? await presignDownload(psdRow.storage_path, `${card.code}.psd`) : null;
+
   return (
     <main>
       <div className="wrap">
-        <SceneSetDetail card={card} productId={data.product_id} isMine={isMine} scenes={scenes} />
+        <SceneSetDetail card={card} productId={data.product_id} isMine={isMine} scenes={scenes} psdUrl={psdUrl} />
       </div>
     </main>
   );
