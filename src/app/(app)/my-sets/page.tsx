@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/auth";
 import { cardSelect, mapCardRow } from "@/lib/cards";
+import { withCovers } from "@/lib/covers";
 import { MySetsGrid } from "@/components/my-sets-grid";
 
 export default async function MySetsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
@@ -13,7 +14,7 @@ export default async function MySetsPage({ searchParams }: { searchParams: Promi
     .from("scene_sets").select(cardSelect)
     .eq("designer_id", user.id)
     .order("updated_at", { ascending: false });
-  const cards = (sets ?? []).map(mapCardRow);
+  const cards = await withCovers((sets ?? []).map(mapCardRow));
   const counts = {
     published: cards.filter((c) => c.status === "published").length,
     draft: cards.filter((c) => c.status === "draft").length,

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { CATEGORIES } from "@/lib/categories";
 import { img } from "@/lib/placeholders";
 import { cardSelect, mapCardRow } from "@/lib/cards";
+import { withCovers } from "@/lib/covers";
 import { SceneSetCard } from "@/components/scene-set-card";
 import { RevealScope } from "@/components/reveal";
 import { RecentViewed } from "@/components/recent-viewed";
@@ -17,7 +18,7 @@ export default async function HomePage() {
   const { data: recent } = await supabase
     .from("scene_sets").select(cardSelect)
     .eq("status", "published").order("updated_at", { ascending: false }).limit(4);
-  const recentCards = (recent ?? []).map(mapCardRow);
+  const recentCards = await withCovers((recent ?? []).map(mapCardRow));
 
   return (
     <main>

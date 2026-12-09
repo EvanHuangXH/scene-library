@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 export async function getUser() {
@@ -21,4 +22,14 @@ export async function requireAdmin() {
   if (!user) redirect("/login");
   if (profile?.role !== "admin") redirect("/");
   return { user, profile };
+}
+
+// API 路由版鉴权（区别于上面的页面 redirect 版）：未登录返回 JSON 401 响应。
+// 用法：const auth = await requireApiUser(); if (auth.unauthorized) return auth.unauthorized; const { user } = auth;
+export async function requireApiUser() {
+  const { user } = await getUser();
+  if (!user) {
+    return { user: null, unauthorized: NextResponse.json({ error: "未登录" }, { status: 401 }) };
+  }
+  return { user, unauthorized: null };
 }

@@ -8,7 +8,17 @@ export function SceneSetCard({ set }: { set: SceneSetCardData }) {
   const title = set.name_zh || set.name;
   return (
     <Link className="ss-card reveal" href={`/sets/${set.id}`}>
-      <div className="ss-card-media"><img src={coverUrl(set.code)} alt={title} loading="lazy" /></div>
+      <div className="ss-card-media">
+        <img
+          src={set.cover_url || coverUrl(set.code)}
+          onError={(e) => {
+            // 签名 URL 过期/缩略图缺失时回退 picsum（设计 §5.5），data-fb 防回退图本身失败时死循环
+            const t = e.currentTarget;
+            if (!t.dataset.fb) { t.dataset.fb = "1"; t.src = coverUrl(set.code); }
+          }}
+          alt={title} loading="lazy"
+        />
+      </div>
       <div className="ss-card-body">
         <div className="ss-card-top">
           <h3 className="ss-card-title">{title}</h3>

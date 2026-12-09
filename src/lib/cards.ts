@@ -11,6 +11,7 @@ export type SceneSetCardData = {
   product_name: string;
   product_name_zh: string | null;
   designer_name: string;
+  cover_url?: string | null;
 };
 
 export type Product = {

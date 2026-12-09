@@ -3,12 +3,13 @@ import { SceneSetCard } from "@/components/scene-set-card";
 import { RevealScope } from "@/components/reveal";
 import { IconSearch } from "@/components/icons";
 import type { SceneSetCardData } from "@/lib/cards";
+import { withCovers } from "@/lib/covers";
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
   const supabase = await createClient();
   const { data } = await supabase.rpc("search_scene_sets", { q: q ?? "" });
-  const results = (data ?? []) as SceneSetCardData[];
+  const results = await withCovers((data ?? []) as SceneSetCardData[]);
   const { data: designers } = await supabase.rpc("search_designer", { q: q ?? "" });
   const designer = (designers ?? [])[0] as { name: string; set_count: number } | undefined;
 

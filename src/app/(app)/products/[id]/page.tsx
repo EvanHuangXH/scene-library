@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { img } from "@/lib/placeholders";
 import { cardSelect, mapCardRow, type Product } from "@/lib/cards";
+import { withCovers } from "@/lib/covers";
 import { SceneSetCard } from "@/components/scene-set-card";
 import { RevealScope } from "@/components/reveal";
 
@@ -17,7 +18,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     .from("scene_sets").select(cardSelect)
     .eq("product_id", id).eq("status", "published")
     .order("updated_at", { ascending: false });
-  const cards = (sets ?? []).map(mapCardRow);
+  const cards = await withCovers((sets ?? []).map(mapCardRow));
 
   return (
     <main>
