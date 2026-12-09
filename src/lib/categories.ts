@@ -1,4 +1,5 @@
 export const CATEGORIES = [
+  { name: "Canvas Art",     zh: "无框画",     seed: "cat-canvas" },
   { name: "Blanket",        zh: "毯子",       seed: "cat-blanket" },
   { name: "Pajama Pants",   zh: "睡裤",       seed: "cat-pajama" },
   { name: "Acrylic Plaque", zh: "亚克力摆件", seed: "cat-plaque" },
