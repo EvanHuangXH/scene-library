@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { CATEGORIES } from "@/lib/categories";
 import { img } from "@/lib/placeholders";
 import { cardSelect, mapCardRow } from "@/lib/cards";
 import { withCovers } from "@/lib/covers";
@@ -11,9 +10,11 @@ import { IconSearch } from "@/components/icons";
 
 export default async function HomePage() {
   const supabase = await createClient();
+  // 品类卡片 = 数据库驱动：按商品品类计数排序渲染（新增半成品自动出现，无需改代码）
   const { data: products } = await supabase.from("products").select("category");
   const counts = new Map<string, number>();
   for (const p of (products ?? [])) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
+  const categories = [...counts.entries()].sort((a, b) => b[1] - a[1]);
 
   const { data: recent } = await supabase
     .from("scene_sets").select(cardSelect)
@@ -40,13 +41,12 @@ export default async function HomePage() {
           <div className="section-head"><h2 className="section-title">按品类浏览</h2></div>
           <RevealScope>
             <div className="cat-grid">
-              {CATEGORIES.map((c) => (
-                <Link key={c.name} className="cat-card reveal" href={`/search?q=${encodeURIComponent(c.name)}`}>
-                  <div className="cat-media"><img src={img(c.seed, 500, 640)} alt={c.zh} loading="lazy" /></div>
+              {categories.map(([name, count]) => (
+                <Link key={name} className="cat-card reveal" href={`/search?q=${encodeURIComponent(name)}`}>
+                  <div className="cat-media"><img src={img(name, 500, 640)} alt={name} loading="lazy" /></div>
                   <div className="cat-body">
-                    <span className="cat-name">{c.zh}</span>
-                    <span className="cat-sub">{c.name}</span>
-                    <span className="cat-count">{counts.get(c.name) ?? 0} 个商品</span>
+                    <span className="cat-name">{name}</span>
+                    <span className="cat-count">{count} 个商品</span>
                   </div>
                 </Link>
               ))}
