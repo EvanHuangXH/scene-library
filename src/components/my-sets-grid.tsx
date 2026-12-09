@@ -64,7 +64,15 @@ export function MySetsGrid({ initialCards, initialFilter, isAdmin }: {
               const body = (
                 <>
                   <div className="ss-card-media">
-                    <img src={coverUrl(c.code)} alt={title} loading="lazy" />
+                    <img
+                      src={c.cover_url || coverUrl(c.code)}
+                      onError={(e) => {
+                        // 签名 URL 过期/缩略图缺失时回退 picsum（与 scene-set-card 一致），data-fb 防死循环
+                        const t = e.currentTarget;
+                        if (!t.dataset.fb) { t.dataset.fb = "1"; t.src = coverUrl(c.code); }
+                      }}
+                      alt={title} loading="lazy"
+                    />
                     <span className="mycard-status"><span className={`badge ${st.badge}`}><span className="dot" />{st.label}</span></span>
                   </div>
                   <div className="ss-card-body">
