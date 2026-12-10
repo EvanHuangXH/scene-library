@@ -6,7 +6,8 @@ export default async function UploadPage() {
   const { data: products } = await sb.from("products")
     .select("id, code, name, name_zh, default_format")
     .eq("active", true)
-    .order("code");
+    .order("code")
+    .limit(10000);
 
   return (
     <main>

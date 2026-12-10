@@ -13,7 +13,8 @@ export default async function MySetsPage({ searchParams }: { searchParams: Promi
   const { data: sets } = await supabase
     .from("scene_sets").select(cardSelect)
     .eq("designer_id", user.id)
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .limit(10000);
   const cards = await withCovers((sets ?? []).map(mapCardRow));
   const counts = {
     published: cards.filter((c) => c.status === "published").length,

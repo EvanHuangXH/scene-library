@@ -11,7 +11,8 @@ import { IconSearch } from "@/components/icons";
 export default async function HomePage() {
   const supabase = await createClient();
   // 品类卡片 = 数据库驱动：按商品品类计数排序渲染（新增半成品自动出现，无需改代码）
-  const { data: products } = await supabase.from("products").select("category").eq("active", true);
+  // 注意：supabase-js 默认 1000 行上限，商品/套图已超 → 显式加大 limit，否则早期品类被截掉
+  const { data: products } = await supabase.from("products").select("category").eq("active", true).limit(10000);
   const counts = new Map<string, number>();
   for (const p of (products ?? [])) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
   const categories = [...counts.entries()].sort((a, b) => b[1] - a[1]);
@@ -20,7 +21,8 @@ export default async function HomePage() {
   const { data: allSets } = await supabase.from("scene_sets")
     .select("id, products(category)")
     .eq("status", "published")
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .limit(10000);
   type CatRow = { id: string; products: { category: string | null }[] | { category: string | null } | null };
   const catSetId = new Map<string, string>();
   for (const s of (allSets ?? []) as CatRow[]) {
