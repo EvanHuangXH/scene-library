@@ -11,7 +11,7 @@ import { IconSearch } from "@/components/icons";
 export default async function HomePage() {
   const supabase = await createClient();
   // 品类卡片 = 数据库驱动：按商品品类计数排序渲染（新增半成品自动出现，无需改代码）
-  const { data: products } = await supabase.from("products").select("category");
+  const { data: products } = await supabase.from("products").select("category").eq("active", true);
   const counts = new Map<string, number>();
   for (const p of (products ?? [])) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
   const categories = [...counts.entries()].sort((a, b) => b[1] - a[1]);
