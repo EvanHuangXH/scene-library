@@ -11,7 +11,8 @@ export async function firstThumbKeys(setIds: string[]): Promise<Map<string, stri
     .select("scene_set_id, thumbnail_path")
     .in("scene_set_id", setIds)
     .eq("type", "sq")
-    .order("scene_number", { ascending: true });
+    .order("scene_number", { ascending: true })
+    .limit(10000);
   for (const f of data ?? []) {
     if (!out.has(f.scene_set_id) && f.thumbnail_path) out.set(f.scene_set_id, f.thumbnail_path);
   }
