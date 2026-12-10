@@ -62,7 +62,7 @@ const ZH_CAT = {
   "beach-towel": "沙滩巾", "pillow": "抱枕", "tote-bag": "帆布袋", "poster": "海报",
   "acrylic": "亚克力摆件", "ornament": "挂饰", "unknown": "待定",
 };
-const SYNONYM = { "砧板": "菜板", "复活节提篮": "复活节篮子", "布餐巾": "餐巾", "藏书印章": "印章", "高尔夫球印章": "印章", "醒酒器": "酒具套装" };
+const SYNONYM = { "砧板": "菜板", "复活节提篮": "复活节篮子", "布餐巾": "餐巾", "藏书印章": "印章", "高尔夫球印章": "印章", "醒酒器": "酒具套装", "海报": "无框画" };
 function canonicalize(cat) {
   if (!cat) return "待定";
   if (cat.startsWith("other:")) {
