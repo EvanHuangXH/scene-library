@@ -10,12 +10,18 @@ export default async function MySetsPage({ searchParams }: { searchParams: Promi
   const supabase = await createClient();
   const { user, profile } = await getUser();
   if (!user) redirect("/login");
-  const { data: sets } = await supabase
-    .from("scene_sets").select(cardSelect)
-    .eq("designer_id", user.id)
-    .order("updated_at", { ascending: false })
-    .limit(10000);
-  const cards = await withCovers((sets ?? []).map(mapCardRow));
+  const rows: Parameters<typeof mapCardRow>[0][] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data } = await supabase
+      .from("scene_sets").select(cardSelect)
+      .eq("designer_id", user.id)
+      .order("updated_at", { ascending: false })
+      .range(off, off + 999);
+    if (!data || data.length === 0) break;
+    rows.push(...(data as Parameters<typeof mapCardRow>[0][]));
+    if (data.length < 1000) break;
+  }
+  const cards = await withCovers(rows.map(mapCardRow));
   const counts = {
     published: cards.filter((c) => c.status === "published").length,
     draft: cards.filter((c) => c.status === "draft").length,

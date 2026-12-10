@@ -11,21 +11,32 @@ import { IconSearch } from "@/components/icons";
 export default async function HomePage() {
   const supabase = await createClient();
   // 品类卡片 = 数据库驱动：按商品品类计数排序渲染（新增半成品自动出现，无需改代码）
-  // 注意：supabase-js 默认 1000 行上限，商品/套图已超 → 显式加大 limit，否则早期品类被截掉
-  const { data: products } = await supabase.from("products").select("category").eq("active", true).limit(10000);
+  // 注意：PostgREST max-rows=1000，limit 会被截断 → 分页循环取全量
+  const productRows: { category: string }[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data } = await supabase.from("products").select("category").eq("active", true).range(off, off + 999);
+    if (!data || data.length === 0) break;
+    productRows.push(...(data as { category: string }[]));
+    if (data.length < 1000) break;
+  }
   const counts = new Map<string, number>();
-  for (const p of (products ?? [])) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
+  for (const p of productRows) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
   const categories = [...counts.entries()].sort((a, b) => b[1] - a[1]);
 
-  // 每个品类取最新一套已发布套图的真实封面（绝不显示与产品无关的随机图）
-  const { data: allSets } = await supabase.from("scene_sets")
-    .select("id, products(category)")
-    .eq("status", "published")
-    .order("updated_at", { ascending: false })
-    .limit(10000);
-  type CatRow = { id: string; products: { category: string | null }[] | { category: string | null } | null };
+  // 每个品类取最新一套已发布套图的真实封面（绝不显示与产品无关的随机图）；同样分页取全量
+  const setRows: { id: string; products: { category: string | null }[] | { category: string | null } | null }[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data } = await supabase.from("scene_sets")
+      .select("id, products(category)")
+      .eq("status", "published")
+      .order("updated_at", { ascending: false })
+      .range(off, off + 999);
+    if (!data || data.length === 0) break;
+    setRows.push(...(data as typeof setRows));
+    if (data.length < 1000) break;
+  }
   const catSetId = new Map<string, string>();
-  for (const s of (allSets ?? []) as CatRow[]) {
+  for (const s of setRows) {
     const cat = Array.isArray(s.products) ? s.products[0]?.category : s.products?.category;
     if (cat && !catSetId.has(cat)) catSetId.set(cat, s.id);
   }
