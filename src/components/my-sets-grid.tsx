@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { FormatBadge, PsdBadge } from "./badges";
-import { coverUrl, shortDate } from "@/lib/placeholders";
+import { shortDate } from "@/lib/placeholders";
 import { toast } from "./toast";
 import type { SceneSetCardData } from "@/lib/cards";
 
