@@ -476,3 +476,7 @@
 }
 .ss-card-media.no-cover::before, .cat-media.no-cover::before { content: ""; }
 .ss-card-media.no-cover { display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--text-3); font-size: 13px; }
+
+/* ---------- my-sets 分页 ---------- */
+.mypager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 26px; padding-bottom: 40px; }
+.mypager-info { font-size: 13px; color: var(--text-2); }

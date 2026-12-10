@@ -50,7 +50,7 @@ const folders = readdirSync(BASE).filter((f) => { try { return statSync(join(BAS
 const skus = [];
 let skipped = 0;
 for (const f of folders) {
-  const sku = (f.match(/^(CAJJ\d+)/) ?? [])[1];
+  const sku = (f.match(/^(CAJJ\d+|CAPS\d+)/) ?? [])[1];
   if (!sku) { console.log(`跳过（无法解析 SKU）: ${f}`); skipped++; continue; }
   if (sku === "CAJJ260235") { console.log(`跳过 ${sku}（仅 PSD/字体，无 1:1 图）`); skipped++; continue; }
   const files = [];

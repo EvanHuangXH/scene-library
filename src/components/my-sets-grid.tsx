@@ -15,15 +15,16 @@ const STATUS: Record<string, { label: string; badge: string }> = {
   trash: { label: "回收站", badge: "badge-gray" },
 };
 
-export function MySetsGrid({ initialCards, initialFilter, isAdmin }: {
+export function MySetsGrid({ initialCards, initialFilter, isAdmin, totals }: {
   initialCards: SceneSetCardData[]; initialFilter: string; isAdmin: boolean;
+  totals: { all: number; published: number; draft: number; trash: number };
 }) {
   const [filter, setFilter] = useState(initialFilter);
   const [cards, setCards] = useState(initialCards);
   const router = useRouter();
   const supabase = createClient();
 
-  function count(k: string) { return k === "all" ? cards.length : cards.filter((c) => c.status === k).length; }
+  function count(k: string) { return k === "all" ? totals.all : totals[k as "published" | "draft" | "trash"] ?? 0; }
   function emptyText() {
     if (filter === "trash") return "回收站是空的。";
     if (filter === "draft") return "没有草稿。上传后点「存草稿」会出现在这里。";
