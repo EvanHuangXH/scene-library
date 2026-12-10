@@ -30,9 +30,17 @@ if (loginErr) { console.error("登录失败:", loginErr.message); process.exit(1
 const { data: { user } } = await lisa.auth.getUser();
 let { data: { session } } = await lisa.auth.getSession();
 async function reauth() {
-  const { error } = await lisa.auth.signInWithPassword({ email: "lisa-seed@example.local", password: "SeedPass!2345" });
-  if (error) throw new Error(`重新登录失败: ${error.message}`);
-  session = (await lisa.auth.getSession()).data.session;
+  // 并发 SKU 同时 401 会撞 Supabase 登录限流 → 退避重试
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { error } = await lisa.auth.signInWithPassword({ email: "lisa-seed@example.local", password: "SeedPass!2345" });
+      if (!error) { session = (await lisa.auth.getSession()).data.session; return; }
+      if (attempt >= 3) throw new Error(`重新登录失败: ${error.message}`);
+    } catch (e) {
+      if (attempt >= 3) throw new Error(`重新登录失败: ${e.message}`);
+    }
+    await new Promise((r) => setTimeout(r, attempt * 3000));
+  }
 }
 function authCookie() {
   const key = `sb-${ref}-auth-token`;
@@ -48,17 +56,36 @@ async function api(path, init = {}, retried = false) {
   return r;
 }
 
-// ---------- 合并命名 ----------
+// ---------- 合并命名/品类（NAMES_PATTERN 区分批次：范围①默认 names-*.json；范围②起用 cat2-*.json 等合一结果） ----------
+const ZH_CAT = {
+  "mug": "马克杯", "blanket": "毛毯", "canvas": "无框画", "water-bottle": "水杯",
+  "beach-towel": "沙滩巾", "pillow": "抱枕", "tote-bag": "帆布袋", "poster": "海报",
+  "acrylic": "亚克力摆件", "ornament": "挂饰", "unknown": "待定",
+};
+const SYNONYM = { "砧板": "菜板", "复活节提篮": "复活节篮子", "布餐巾": "餐巾", "藏书印章": "印章", "高尔夫球印章": "印章" };
+function canonicalize(cat) {
+  if (!cat) return "待定";
+  if (cat.startsWith("other:")) {
+    const parts = cat.split(":");
+    const zh = parts[2] || parts[1] || "待定";
+    return SYNONYM[zh] ?? zh;
+  }
+  return ZH_CAT[cat] ?? "待定";
+}
+
+const namesPattern = new RegExp(process.env.NAMES_PATTERN ?? "^names-\\d+\\.json$");
 const names = {};
-for (const f of readdirSync(join(ROOT, ".planning")).filter((f) => /^names-\d+\.json$/.test(f))) {
+for (const f of readdirSync(join(ROOT, ".planning")).filter((f) => namesPattern.test(f))) {
   Object.assign(names, JSON.parse(readFileSync(join(ROOT, ".planning", f), "utf8")));
 }
 function metaOf(sku) {
   const n = names[sku] ?? {};
-  const fallback = { name: `Canvas Art ${sku}`, name_zh: `无框画 ${sku}`, keywords: ["canvas", "wall art"], zh: ["无框画", "帆布画"] };
+  const category = canonicalize(n.category);
+  const fallback = { name: `Canvas Art ${sku}`, name_zh: `${category} ${sku}`, keywords: ["canvas", "wall art"], zh: [category] };
   return {
     name: (n.name || fallback.name).slice(0, 60),
     name_zh: (n.name_zh || fallback.name_zh).slice(0, 30),
+    category,
     keywords: [...new Set([...(n.keywords ?? []), ...fallback.keywords, sku.toLowerCase()])].slice(0, 10),
     zh: [...new Set([...(n.zh ?? []), ...fallback.zh, sku])].slice(0, 10),
   };
@@ -78,8 +105,13 @@ async function presign(kind, setId, seq, filename, contentType) {
   return r.json();
 }
 async function putObject(presignedUrl, body, contentType) {
-  const r = await fetch(presignedUrl, { method: "PUT", headers: { "Content-Type": contentType }, body });
-  if (r.status < 200 || r.status >= 300) throw new Error(`PUT ${r.status}`);
+  // R2 瞬时 5xx 重试一次
+  for (let attempt = 1; ; attempt++) {
+    const r = await fetch(presignedUrl, { method: "PUT", headers: { "Content-Type": contentType }, body });
+    if (r.status >= 200 && r.status < 300) return;
+    if (attempt >= 2) throw new Error(`PUT ${r.status}`);
+    await new Promise((res) => setTimeout(res, 2000));
+  }
 }
 
 const log = join(ROOT, ".planning", "import-batch.log");
@@ -101,7 +133,7 @@ for (const [i, entry] of manifest.skus.entries()) {
 
     const meta = metaOf(sku);
     const { data: prod, error: perr } = await service.from("products")
-      .upsert({ sku, code: sku, name: meta.name, name_zh: meta.name_zh, category: "CAT", default_format: "current", keywords: meta.keywords, zh: meta.zh, historical_skus: [], historical_names: [] }, { onConflict: "sku" })
+      .upsert({ sku, code: sku, name: meta.name, name_zh: meta.name_zh, category: meta.category, default_format: "current", keywords: meta.keywords, zh: meta.zh, historical_skus: [], historical_names: [] }, { onConflict: "sku" })
       .select("id").single();
     if (perr) throw new Error(`商品 upsert: ${perr.message}`);
     const productId = prod.id;

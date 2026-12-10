@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { img } from "@/lib/placeholders";
 import { cardSelect, mapCardRow } from "@/lib/cards";
-import { withCovers } from "@/lib/covers";
+import { withCovers, firstThumbKeys } from "@/lib/covers";
+import { presignGet } from "@/lib/r2";
 import { SceneSetCard } from "@/components/scene-set-card";
 import { RevealScope } from "@/components/reveal";
 import { RecentViewed } from "@/components/recent-viewed";
@@ -15,6 +15,24 @@ export default async function HomePage() {
   const counts = new Map<string, number>();
   for (const p of (products ?? [])) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
   const categories = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+
+  // 每个品类取最新一套已发布套图的真实封面（绝不显示与产品无关的随机图）
+  const { data: allSets } = await supabase.from("scene_sets")
+    .select("id, products(category)")
+    .eq("status", "published")
+    .order("updated_at", { ascending: false });
+  type CatRow = { id: string; products: { category: string | null }[] | { category: string | null } | null };
+  const catSetId = new Map<string, string>();
+  for (const s of (allSets ?? []) as CatRow[]) {
+    const cat = Array.isArray(s.products) ? s.products[0]?.category : s.products?.category;
+    if (cat && !catSetId.has(cat)) catSetId.set(cat, s.id);
+  }
+  const catThumbs = await firstThumbKeys([...catSetId.values()]);
+  const catCover = new Map<string, string>();
+  for (const [cat, setId] of catSetId) {
+    const thumb = catThumbs.get(setId);
+    if (thumb) catCover.set(cat, await presignGet(thumb));
+  }
 
   const { data: recent } = await supabase
     .from("scene_sets").select(cardSelect)
@@ -43,7 +61,11 @@ export default async function HomePage() {
             <div className="cat-grid">
               {categories.map(([name, count]) => (
                 <Link key={name} className="cat-card reveal" href={`/search?q=${encodeURIComponent(name)}`}>
-                  <div className="cat-media"><img src={img(name, 500, 640)} alt={name} loading="lazy" /></div>
+                  <div className={`cat-media${catCover.get(name) ? "" : " no-cover"}`}>
+                    {catCover.get(name)
+                      ? <img src={catCover.get(name)!} alt={name} loading="lazy" />
+                      : <div className="nocover-hint">暂无封面</div>}
+                  </div>
                   <div className="cat-body">
                     <span className="cat-name">{name}</span>
                     <span className="cat-count">{count} 个商品</span>

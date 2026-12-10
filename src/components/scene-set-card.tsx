@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { FormatBadge, PsdBadge } from "./badges";
-import { coverUrl, shortDate } from "@/lib/placeholders";
+import { shortDate } from "@/lib/placeholders";
 import type { SceneSetCardData } from "@/lib/cards";
 
 export function SceneSetCard({ set }: { set: SceneSetCardData }) {
@@ -9,15 +9,19 @@ export function SceneSetCard({ set }: { set: SceneSetCardData }) {
   return (
     <Link className="ss-card reveal" href={`/sets/${set.id}`}>
       <div className="ss-card-media">
-        <img
-          src={set.cover_url || coverUrl(set.code)}
-          onError={(e) => {
-            // 签名 URL 过期/缩略图缺失时回退 picsum（设计 §5.5），data-fb 防回退图本身失败时死循环
-            const t = e.currentTarget;
-            if (!t.dataset.fb) { t.dataset.fb = "1"; t.src = coverUrl(set.code); }
-          }}
-          alt={title} loading="lazy"
-        />
+        {set.cover_url
+          ? <img
+              src={set.cover_url}
+              onError={(e) => {
+                // 签名过期/缩略图缺失 → 中性无封面占位（绝不显示与产品无关的随机图）
+                const t = e.currentTarget;
+                t.style.display = "none";
+                const p = t.parentElement;
+                if (p) p.classList.add("no-cover");
+              }}
+              alt={title} loading="lazy"
+            />
+          : <div className="nocover-hint">暂无封面</div>}
       </div>
       <div className="ss-card-body">
         <div className="ss-card-top">

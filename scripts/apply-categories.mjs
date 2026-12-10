@@ -51,9 +51,10 @@ for (const [from, to] of Object.entries(SEED_MIGRATE)) {
   else console.log(`品类迁移: ${from} → ${to}`);
 }
 
-// ---------- 合并判断结果 ----------
+// ---------- 合并判断结果（PATTERN 环境变量区分批次文件，默认 cat-*.json） ----------
+const catPattern = new RegExp(process.env.PATTERN ?? "^cat-\\d+\\.json$");
 const judged = {};
-for (const f of readdirSync(join(ROOT, ".planning")).filter((f) => /^cat-\d+\.json$/.test(f))) {
+for (const f of readdirSync(join(ROOT, ".planning")).filter((f) => catPattern.test(f))) {
   Object.assign(judged, JSON.parse(readFileSync(join(ROOT, ".planning", f), "utf8")));
 }
 console.log(`合并判断结果：${Object.keys(judged).length} SKU`);
