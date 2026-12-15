@@ -31,42 +31,16 @@ export default async function AdminPage() {
     .order("updated_at", { ascending: false })
     .range(0, 199);
 
-  // 设计师统计：套图数按人聚合
-  const sets: { id: string; designer_id: string; status: string }[] = [];
-  for (let off = 0; ; off += 1000) {
-    const { data } = await sb.from("scene_sets").select("id, designer_id, status").range(off, off + 999);
-    if (!data || data.length === 0) break;
-    sets.push(...(data as typeof sets));
-    if (data.length < 1000) break;
-  }
-  const { data: profiles } = await sb.from("profiles").select("id, name, email, role");
-
-  // 下载统计（表未建时静默为 0——待用户跑 0005_collab.sql）
-  const bySet = new Map<string, number>();
+  // 设计师统计：聚合下推数据库（0007_perf.sql 的 RPC），不再全量拉行
+  let stats: DesignerStat[] = [];
   try {
-    for (let off = 0; off < 30000; off += 1000) {
-      const { data: ev } = await sb.from("download_events").select("scene_set_id").range(off, off + 999);
-      if (!ev || ev.length === 0) break;
-      for (const e of ev) bySet.set(e.scene_set_id, (bySet.get(e.scene_set_id) ?? 0) + 1);
-      if (ev.length < 1000) break;
-    }
-  } catch { /* download_events 未建表 */ }
-
-  const stats: DesignerStat[] = (profiles ?? [])
-    .filter((p) => p.role === "designer" || p.role === "admin")
-    .map((p) => {
-      let published = 0, draft = 0, trash = 0, downloads = 0;
-      for (const s of sets) {
-        if (s.designer_id !== p.id) continue;
-        if (s.status === "published") published++;
-        else if (s.status === "draft") draft++;
-        else if (s.status === "trash") trash++;
-        downloads += bySet.get(s.id) ?? 0;
-      }
-      return { id: p.id, name: p.name, email: p.email, published, draft, trash, downloads };
-    })
-    .filter((s) => s.published + s.draft + s.trash > 0 || s.downloads > 0)
-    .sort((a, b) => b.published - a.published);
+    const { data: rows } = await sb.rpc("get_designer_stats");
+    stats = ((rows ?? []) as (Omit<DesignerStat, "id"> & { designer_id: string })[]).map((s) => ({
+      id: s.designer_id, name: s.name, email: s.email,
+      published: Number(s.published ?? 0), draft: Number(s.draft ?? 0),
+      trash: Number(s.trash ?? 0), downloads: Number(s.downloads ?? 0),
+    }));
+  } catch { /* RPC 未部署时统计为空 */ }
 
   return (
     <main>

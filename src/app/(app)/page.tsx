@@ -10,41 +10,22 @@ import { IconSearch } from "@/components/icons";
 
 export default async function HomePage() {
   const supabase = await createClient();
-  // 品类卡片 = 数据库驱动：按商品品类计数排序渲染（新增半成品自动出现，无需改代码）
-  // 注意：PostgREST max-rows=1000，limit 会被截断 → 分页循环取全量
-  const productRows: { category: string }[] = [];
-  for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("products").select("category").eq("active", true).range(off, off + 999);
-    if (!data || data.length === 0) break;
-    productRows.push(...(data as { category: string }[]));
-    if (data.length < 1000) break;
-  }
-  const counts = new Map<string, number>();
-  for (const p of productRows) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
-  const categories = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  // 品类计数 + 每品类最新套图：聚合下推数据库（0007_perf.sql 的 RPC），不再全量拉行
+  // RPC 未部署（用户还没跑 SQL）时优雅降级为空品类
+  let categories: { category: string; cnt: number }[] = [];
+  let covers: { category: string; set_id: string }[] = [];
+  try {
+    const { data: catRows } = await supabase.rpc("get_category_counts");
+    categories = (catRows ?? []) as { category: string; cnt: number }[];
+    const { data: coverRows } = await supabase.rpc("get_category_covers");
+    covers = (coverRows ?? []) as { category: string; set_id: string }[];
+  } catch { /* RPC 未部署，品类区暂时为空 */ }
 
-  // 每个品类取最新一套已发布套图的真实封面（绝不显示与产品无关的随机图）；同样分页取全量
-  const setRows: { id: string; products: { category: string | null }[] | { category: string | null } | null }[] = [];
-  for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("scene_sets")
-      .select("id, products(category)")
-      .eq("status", "published")
-      .order("updated_at", { ascending: false })
-      .range(off, off + 999);
-    if (!data || data.length === 0) break;
-    setRows.push(...(data as typeof setRows));
-    if (data.length < 1000) break;
-  }
-  const catSetId = new Map<string, string>();
-  for (const s of setRows) {
-    const cat = Array.isArray(s.products) ? s.products[0]?.category : s.products?.category;
-    if (cat && !catSetId.has(cat)) catSetId.set(cat, s.id);
-  }
-  const catThumbs = await firstThumbKeys([...catSetId.values()]);
+  const catThumbs = await firstThumbKeys(covers.map((c) => c.set_id));
   const catCover = new Map<string, string>();
-  for (const [cat, setId] of catSetId) {
-    const thumb = catThumbs.get(setId);
-    if (thumb) catCover.set(cat, await presignGet(thumb));
+  for (const c of covers) {
+    const thumb = catThumbs.get(c.set_id);
+    if (thumb) catCover.set(c.category, await presignGet(thumb));
   }
 
   const { data: recent } = await supabase
@@ -72,16 +53,16 @@ export default async function HomePage() {
           <div className="section-head"><h2 className="section-title">按品类浏览</h2></div>
           <RevealScope>
             <div className="cat-grid">
-              {categories.map(([name, count]) => (
-                <Link key={name} className="cat-card reveal" href={`/search?q=${encodeURIComponent(name)}`}>
-                  <div className={`cat-media${catCover.get(name) ? "" : " no-cover"}`}>
-                    {catCover.get(name)
-                      ? <img src={catCover.get(name)!} alt={name} loading="lazy" />
+              {categories.map((c) => (
+                <Link key={c.category} className="cat-card reveal" href={`/search?q=${encodeURIComponent(c.category)}`}>
+                  <div className={`cat-media${catCover.get(c.category) ? "" : " no-cover"}`}>
+                    {catCover.get(c.category)
+                      ? <img src={catCover.get(c.category)!} alt={c.category} loading="lazy" />
                       : <div className="nocover-hint">暂无封面</div>}
                   </div>
                   <div className="cat-body">
-                    <span className="cat-name">{name}</span>
-                    <span className="cat-count">{count} 个商品</span>
+                    <span className="cat-name">{c.category}</span>
+                    <span className="cat-count">{c.cnt} 个商品</span>
                   </div>
                 </Link>
               ))}

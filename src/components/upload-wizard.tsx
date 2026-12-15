@@ -73,15 +73,38 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
   const [format, setFormat] = useState<"current" | "legacy">("current");
   const [saving, setSaving] = useState(false);
 
-  // SKU 搜索匹配（大小写不敏感，匹配 code/sku/中英文名）
+  // SKU 搜索：本地初始列表 + 远程搜索（性能优化 0007，不再预载全量商品）
   const q = skuQuery.trim().toLowerCase();
-  const suggestions = !q
+  const localMatches = !q
     ? []
     : products.filter((p) =>
         p.code.toLowerCase().includes(q) ||
         (p.name ?? "").toLowerCase().includes(q) ||
-        (p.name_zh ?? "").toLowerCase().includes(q)).slice(0, 10);
-  const selectedProduct = products.find((p) => p.id === productId);
+        (p.name_zh ?? "").toLowerCase().includes(q));
+  const [remoteResults, setRemoteResults] = useState<WizardProduct[]>([]);
+  const [searching, setSearching] = useState(false);
+  const searchSeq = useRef(0);
+
+  useEffect(() => {
+    if (!q) { setRemoteResults([]); return; }
+    const seq = ++searchSeq.current;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/products/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json().catch(() => ({ results: [] as WizardProduct[] }));
+        if (searchSeq.current === seq) setRemoteResults((data.results ?? []) as WizardProduct[]);
+      } catch { /* 忽略搜索失败 */ }
+      if (searchSeq.current === seq) setSearching(false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const seen = new Set<string>();
+  const suggestions = [...localMatches, ...remoteResults]
+    .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
+    .slice(0, 10);
+  const selectedProduct = products.find((p) => p.id === productId) ?? remoteResults.find((p) => p.id === productId);
   const [creatingSku, setCreatingSku] = useState(false);
 
   // 新 SKU：自动创建商品（品类=待定，管理员审核时完善）
@@ -320,15 +343,17 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
                       <span>{p.name_zh || p.name}</span>
                     </button>
                   ))
-                : (
-                    <button
-                      type="button" className="upw-suggest-item upw-suggest-new"
-                      disabled={creatingSku}
-                      onClick={() => void createProductBySku(skuQuery)}
-                    >
-                      {creatingSku ? "创建中…" : `以新 SKU「${skuQuery.trim()}」创建商品并继续`}
-                    </button>
-                  )}
+                : searching
+                  ? <div className="upw-suggest-empty">搜索中…</div>
+                  : (
+                      <button
+                        type="button" className="upw-suggest-item upw-suggest-new"
+                        disabled={creatingSku}
+                        onClick={() => void createProductBySku(skuQuery)}
+                      >
+                        {creatingSku ? "创建中…" : `以新 SKU「${skuQuery.trim()}」创建商品并继续`}
+                      </button>
+                    )}
             </div>
           )}
         </label>

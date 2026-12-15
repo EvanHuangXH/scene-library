@@ -15,30 +15,19 @@ export default async function MySetsPage({ searchParams }: { searchParams: Promi
   const { user, profile } = await getUser();
   if (!user) redirect("/login");
 
-  // 各状态总数（head:true 只取 count，轻量）
-  const { count: totalAll } = await supabase.from("scene_sets").select("id", { count: "exact", head: true }).eq("designer_id", user.id);
-  const { count: totalPublished } = await supabase.from("scene_sets").select("id", { count: "exact", head: true }).eq("designer_id", user.id).eq("status", "published");
-  const { count: totalDraft } = await supabase.from("scene_sets").select("id", { count: "exact", head: true }).eq("designer_id", user.id).eq("status", "draft");
-  const { count: totalTrash } = await supabase.from("scene_sets").select("id", { count: "exact", head: true }).eq("designer_id", user.id).eq("status", "trash");
-  const total = totalAll ?? 0;
+  // 各状态总数 + 下载次数：聚合下推数据库（0007_perf.sql 的 RPC），1 次调用替代多次 count
+  const { data: counts } = await supabase.rpc("get_my_set_counts", { uid: user.id });
+  const c = (counts?.[0] ?? {}) as { total: number; published: number; draft: number; trash: number };
+  const total = Number(c.total ?? 0);
+  const totalPublished = Number(c.published ?? 0);
+  const totalDraft = Number(c.draft ?? 0);
+  const totalTrash = Number(c.trash ?? 0);
 
-  // 我的下载次数（download_events 表未建时静默为 0）
   let totalDownloads = 0;
   try {
-    const myIds = [];
-    for (let off = 0; ; off += 1000) {
-      const { data: ids } = await supabase.from("scene_sets").select("id").eq("designer_id", user.id).range(off, off + 999);
-      if (!ids || ids.length === 0) break;
-      myIds.push(...ids.map((x) => x.id));
-      if (ids.length < 1000) break;
-    }
-    for (let i = 0; i < myIds.length; i += 400) {
-      const chunk = myIds.slice(i, i + 400);
-      const { count } = await supabase.from("download_events")
-        .select("id", { count: "exact", head: true }).in("scene_set_id", chunk);
-      totalDownloads += count ?? 0;
-    }
-  } catch { /* 表未建 */ }
+    const { data: dl } = await supabase.rpc("get_my_downloads", { uid: user.id });
+    totalDownloads = Number(dl ?? 0);
+  } catch { /* RPC 未部署时静默为 0 */ }
 
   // 当前页（按更新时间倒序；分页渲染避免上千卡片 + 上千签名 URL 拖垮页面）
   const from = (pageNum - 1) * PAGE_SIZE;
@@ -62,16 +51,16 @@ export default async function MySetsPage({ searchParams }: { searchParams: Promi
         </header>
         <div className="mystats">
           <div className="mystat"><b>{total}</b><span>场景套图</span></div>
-          <div className="mystat"><b>{totalPublished ?? 0}</b><span>已发布</span></div>
-          <div className="mystat"><b>{totalDraft ?? 0}</b><span>草稿</span></div>
-          <div className="mystat"><b>{totalTrash ?? 0}</b><span>回收站</span></div>
+          <div className="mystat"><b>{totalPublished}</b><span>已发布</span></div>
+          <div className="mystat"><b>{totalDraft}</b><span>草稿</span></div>
+          <div className="mystat"><b>{totalTrash}</b><span>回收站</span></div>
           <div className="mystat"><b>{totalDownloads}</b><span>下载次数</span></div>
         </div>
         <MySetsGrid
           initialCards={cards}
           initialFilter={filter ?? "all"}
           isAdmin={profile?.role === "admin"}
-          totals={{ all: total, published: totalPublished ?? 0, draft: totalDraft ?? 0, trash: totalTrash ?? 0 }}
+          totals={{ all: total, published: totalPublished, draft: totalDraft, trash: totalTrash }}
         />
         {totalPages > 1 && (
           <div className="mypager">

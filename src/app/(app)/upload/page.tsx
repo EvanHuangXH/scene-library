@@ -1,25 +1,10 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/auth";
-import { UploadWizard, type WizardProduct } from "@/components/upload-wizard";
+import { UploadWizard } from "@/components/upload-wizard";
 
 export default async function UploadPage() {
-  const sb = await createClient();
   const { user, profile } = await getUser();
   if (!user) redirect("/login");
-
-  const productRows: { id: string; code: string; name: string; name_zh: string | null; default_format: string }[] = [];
-  for (let off = 0; ; off += 1000) {
-    const { data } = await sb.from("products")
-      .select("id, code, name, name_zh, default_format")
-      .eq("active", true)
-      .order("code")
-      .range(off, off + 999);
-    if (!data || data.length === 0) break;
-    productRows.push(...(data as typeof productRows));
-    if (data.length < 1000) break;
-  }
-
   const role = profile?.role === "admin" ? "admin" : "designer";
 
   return (
@@ -34,7 +19,8 @@ export default async function UploadPage() {
               : "拖入方图 → 填 SKU 和名称 → 提交审核。管理员确认后发布，关键词与品类由管理员完善。"}
           </p>
         </header>
-        <UploadWizard products={(productRows ?? []) as WizardProduct[]} role={role} />
+        {/* 性能优化 0007：商品不再全量预载，SKU 输入时远程搜索（/api/products/search） */}
+        <UploadWizard products={[]} role={role} />
       </div>
     </main>
   );
