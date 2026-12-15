@@ -8,7 +8,7 @@ import { SceneSetDetail } from "@/components/scene-set-detail";
 export default async function SceneSetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
-  const { user } = await getUser();
+  const { user, profile } = await getUser();
   const { data } = await supabase
     .from("scene_sets")
     .select("id, code, name, name_zh, format, scene_count, psd_present, status, updated_at, product_id, designer_id, products(name, name_zh), profiles(name)")
@@ -18,6 +18,7 @@ export default async function SceneSetPage({ params }: { params: Promise<{ id: s
   }
   const card: SceneSetCardData = mapCardRow(data);
   const isMine = user != null && data.designer_id === user.id;
+  const isAdmin = profile?.role === "admin";
 
   // 真实文件（scene_files）优先：每张 sq 双签名（inline 展示 + attachment 下载，Phase 5 设计 §3.1）
   const { data: files } = await supabase
@@ -50,7 +51,7 @@ export default async function SceneSetPage({ params }: { params: Promise<{ id: s
   return (
     <main>
       <div className="wrap">
-        <SceneSetDetail card={card} productId={data.product_id} isMine={isMine} scenes={scenes} psdUrl={psdUrl} />
+        <SceneSetDetail card={card} productId={data.product_id} isMine={isMine} isAdmin={isAdmin} scenes={scenes} psdUrl={psdUrl} />
       </div>
     </main>
   );

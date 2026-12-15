@@ -13,11 +13,15 @@ import { fileURLToPath } from "node:url";
 const BASE = process.argv[2];
 const OUT = process.argv[3] ?? resolve(dirname(fileURLToPath(import.meta.url)), "..", ".planning", "import-manifest.json");
 if (!BASE) { console.error("用法: node scripts/import-build-manifest.mjs <SKU文件夹> [输出json]"); process.exit(1); }
+const ONLY = new Set((process.env.SKUS ?? "").split(",").map((s) => s.trim()).filter(Boolean)); // SKUS 过滤（修复清单用）
 
 const IMG = /\.(jpe?g|png)$/i;
 const EXCLUDE_DIR = /9[：:]16|psd|图标|字体|设计图|尺寸|订单模板|图案|元素/i;
-const SCENE_DIR = /场景|^2000$|2000x2000|^法$|mockup/i;
-const EXCLUDE_FILE = /广告|卖点|授权|说明|尺寸|颜色|订单|模板|首图|封面|细节|展示/i;
+// 场景目录规则（2026-12-12 基于三范围实证分析修订）：
+// 2000 系（2000/2000A/2000-new/2000x2000/2000_2000x2000/4.2000…）、1000 系、1：1 系、上架图系、
+// 场景系（场景/场景图/1-场景图/场景1-1…）、方版、橱窗图、所见所得、白底图、拍摄原图、法/西（外语版）、mockup
+const SCENE_DIR = /场景|^2000|^1000(?!psd)|^200(?!\d)|^4\.2000|^1[：:\-－]\s*1|上架|方版|橱窗|所见所得|白底|拍摄原图|^[法西德意]$|mockup/i;
+const EXCLUDE_FILE = /广告|卖点|授权|说明|尺寸|颜色|订单|模板|首图|封面|细节|展示|指示/i;
 
 function walk(dir, out, relDir, depth) {
   if (depth > 5) return;
@@ -50,8 +54,9 @@ const folders = readdirSync(BASE).filter((f) => { try { return statSync(join(BAS
 const skus = [];
 let skipped = 0;
 for (const f of folders) {
-  const sku = (f.match(/^(CAJJ\d+|CAPS\d+)/) ?? [])[1];
+  const sku = (f.match(/^(CAJJ\d+|CAPS\d+|CAFS\d+)/) ?? [])[1];
   if (!sku) { console.log(`跳过（无法解析 SKU）: ${f}`); skipped++; continue; }
+  if (ONLY.size && !ONLY.has(sku)) continue;
   if (sku === "CAJJ260235") { console.log(`跳过 ${sku}（仅 PSD/字体，无 1:1 图）`); skipped++; continue; }
   const files = [];
   walk(join(BASE, f), files, "", 0);
@@ -62,11 +67,13 @@ for (const f of folders) {
     try { m = await sharp(it.path).metadata(); } catch { continue; }
     if (!m.width || !m.height || Math.abs(m.width / m.height - 1) > 0.02) continue;
     if (m.width < 1000) continue;
-    const inSceneDir = it.rel.split("/").some((d) => SCENE_DIR.test(d));
-    const badFile = EXCLUDE_FILE.test(it.rel);
+    // 只判目录段（不含文件名）——文件名里的"场景/法"等字样不算场景目录（如"沙滩巾多场景图.jpg"）
+    const dirSegs = it.rel.split("/").slice(0, -1);
+    const inSceneDir = dirSegs.some((d) => SCENE_DIR.test(d));
+    const badFile = EXCLUDE_FILE.test(it.rel); // 相对路径整体（含目录名，如"广告图/"）命中排除词
     const entry = { path: it.path, name: it.rel.split("/").pop(), w: m.width };
     if (inSceneDir && !badFile) strict.push(entry);
-    else if (!EXCLUDE_FILE.test(entry.name)) loose.push(entry);
+    else if (!badFile && !EXCLUDE_FILE.test(entry.name)) loose.push(entry);
   }
   let cands = strict.length ? strict : loose;
   if (!cands.length) { console.log(`跳过 ${sku}（无 1:1 大图）`); skipped++; continue; }
@@ -96,6 +103,18 @@ for (const f of folders) {
   });
   console.log(`${sku} [${skus[skus.length - 1].source}] ${chosen.length} 张（${chosen.map((c) => c.name).slice(0, 4).join(", ")}…）`);
 }
-writeFileSync(OUT, JSON.stringify({ base: BASE, skus }, null, 2));
+// 同 SKU 多文件夹（如 "CAFS240087" 与 "CAFS240087徐亮"）→ 保留场景图更多的一份
+const bySku = new Map();
+for (const e of skus) {
+  const prev = bySku.get(e.sku);
+  if (!prev || e.scenes.length > prev.scenes.length) bySku.set(e.sku, e);
+  else if (prev && e.scenes.length === prev.scenes.length) {
+    console.log(`重复 SKU ${e.sku}：保留 ${prev.folder}（${prev.scenes.length} 张），跳过 ${e.folder}`);
+  }
+}
+const deduped = [...bySku.values()];
+const dupCount = skus.length - deduped.length;
+if (dupCount) console.log(`去重：${skus.length} 条 → ${deduped.length} 条（同 SKU 多文件夹）`);
+writeFileSync(OUT, JSON.stringify({ base: BASE, skus: deduped }, null, 2));
 console.log("");
-console.log(`清单完成：${skus.length} 个 SKU / ${skus.reduce((s, x) => s + x.scenes.length, 0)} 张图 / 跳过 ${skipped} 个 → ${OUT}`);
+console.log(`清单完成：${deduped.length} 个 SKU / ${deduped.reduce((s, x) => s + x.scenes.length, 0)} 张图 / 跳过 ${skipped} 个 → ${OUT}`);

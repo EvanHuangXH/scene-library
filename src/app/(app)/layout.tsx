@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect("/login");
   return (
     <>
-      <SiteNav name={profile?.name ?? ""} email={user.email ?? ""} />
+      <SiteNav name={profile?.name ?? ""} email={user.email ?? ""} isAdmin={profile?.role === "admin"} />
       {children}
       <SiteFooter />
     </>

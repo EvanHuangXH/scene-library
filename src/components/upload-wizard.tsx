@@ -53,7 +53,8 @@ async function makeThumb(file: File): Promise<Blob> {
   }
 }
 
-export function UploadWizard({ products }: { products: WizardProduct[] }) {
+export function UploadWizard({ products, role = "admin" }: { products: WizardProduct[]; role?: "admin" | "designer" }) {
+  const isDesigner = role !== "admin";
   const router = useRouter();
   // setId 不渲染进 DOM，SSR 与客户端的值不同不会造成 hydration 不一致；实际生效的是客户端值。
   const [setId] = useState(() => crypto.randomUUID());
@@ -65,10 +66,22 @@ export function UploadWizard({ products }: { products: WizardProduct[] }) {
   const [psd, setPsd] = useState<PsdState | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [productId, setProductId] = useState("");
+  const [skuQuery, setSkuQuery] = useState("");
+  const [skuFocus, setSkuFocus] = useState(false);
   const [name, setName] = useState("");
   const [nameZh, setNameZh] = useState("");
   const [format, setFormat] = useState<"current" | "legacy">("current");
   const [saving, setSaving] = useState(false);
+
+  // SKU 搜索匹配（大小写不敏感，匹配 code/sku/中英文名）
+  const q = skuQuery.trim().toLowerCase();
+  const suggestions = !q
+    ? []
+    : products.filter((p) =>
+        p.code.toLowerCase().includes(q) ||
+        (p.name ?? "").toLowerCase().includes(q) ||
+        (p.name_zh ?? "").toLowerCase().includes(q)).slice(0, 10);
+  const selectedProduct = products.find((p) => p.id === productId);
 
   const itemsRef = useRef<Item[]>([]);
   itemsRef.current = items;
@@ -183,7 +196,7 @@ export function UploadWizard({ products }: { products: WizardProduct[] }) {
       });
       const data = await res.json().catch(() => ({} as Record<string, unknown>));
       if (!res.ok) { toast("保存失败", String(data.error ?? `HTTP ${res.status}`)); setSaving(false); return; }
-      toast(status === "published" ? "已发布" : "已存草稿");
+      toast(status === "published" ? "已发布" : isDesigner ? "已提交审核，等待管理员确认发布" : "已存草稿");
       router.push(`/sets/${data.id}`);
     } catch (e) {
       toast("保存失败", e instanceof Error ? e.message : "网络错误");
@@ -264,40 +277,61 @@ export function UploadWizard({ products }: { products: WizardProduct[] }) {
 
       <section className="upw-form">
         <label className="upw-field">
-          商品 *
-          <select
-            value={productId}
-            onChange={(e) => {
-              setProductId(e.target.value);
-              const p = products.find((x) => x.id === e.target.value);
-              if (p) setFormat(p.default_format);
-            }}
-          >
-            <option value="" disabled>选择商品</option>
-            {products.map((p) => <option key={p.id} value={p.id}>{p.name_zh || p.name}（{p.code}）</option>)}
-          </select>
+          SKU / 商品 *
+          <input
+            value={selectedProduct ? `${selectedProduct.code}（${selectedProduct.name_zh || selectedProduct.name}）` : skuQuery}
+            placeholder="输入 SKU 搜索，如 CAPS260001"
+            onChange={(e) => { setSkuQuery(e.target.value); setProductId(""); }}
+            onFocus={() => setSkuFocus(true)}
+            onBlur={() => setTimeout(() => setSkuFocus(false), 200)}
+          />
+          {skuFocus && !productId && q && (
+            <div className="upw-suggest">
+              {suggestions.length
+                ? suggestions.map((p) => (
+                    <button
+                      key={p.id} type="button" className="upw-suggest-item"
+                      onClick={() => { setProductId(p.id); setSkuQuery(""); setFormat(p.default_format); }}
+                    >
+                      <span className="mono">{p.code}</span>
+                      <span>{p.name_zh || p.name}</span>
+                    </button>
+                  ))
+                : <div className="upw-suggest-empty">没有匹配的商品 —— 请先联系管理员创建该 SKU 商品</div>}
+            </div>
+          )}
         </label>
         <label className="upw-field">
           名称 *
           <input value={name} placeholder="如 Christmas Bedroom" onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="upw-field">
-          中文名
-          <input value={nameZh} placeholder="如 圣诞卧室" onChange={(e) => setNameZh(e.target.value)} />
-        </label>
-        <div className="upw-field">
-          版式
-          <div className="upw-radio-row">
-            <label className="upw-radio"><input type="radio" checked={format === "current"} onChange={() => setFormat("current")} /> 现行</label>
-            <label className="upw-radio"><input type="radio" checked={format === "legacy"} onChange={() => setFormat("legacy")} /> 旧版</label>
+        {!isDesigner && (
+          <label className="upw-field">
+            中文名
+            <input value={nameZh} placeholder="如 圣诞卧室" onChange={(e) => setNameZh(e.target.value)} />
+          </label>
+        )}
+        {!isDesigner && (
+          <div className="upw-field">
+            版式
+            <div className="upw-radio-row">
+              <label className="upw-radio"><input type="radio" checked={format === "current"} onChange={() => setFormat("current")} /> 现行</label>
+              <label className="upw-radio"><input type="radio" checked={format === "legacy"} onChange={() => setFormat("legacy")} /> 旧版</label>
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       <div className="upw-actions">
-        <span className="upw-hint">发布后所有人可见；草稿仅自己可见，可随时回来继续</span>
-        <button className="btn btn-ghost" disabled={saving} onClick={() => void save("draft")}>存草稿</button>
-        <button className="btn btn-dark" disabled={saving} onClick={() => void save("published")}>{saving ? "保存中…" : "发布"}</button>
+        <span className="upw-hint">
+          {isDesigner ? "提交审核后由管理员补关键词、确认品类并发布；草稿仅自己可见" : "发布后所有人可见；草稿仅自己可见，可随时回来继续"}
+        </span>
+        <button className="btn btn-ghost" disabled={saving} onClick={() => void save("draft")}>{isDesigner ? "存草稿" : "存草稿"}</button>
+        {isDesigner ? (
+          <button className="btn btn-dark" disabled={saving} onClick={() => void save("draft")}>{saving ? "提交中…" : "提交审核"}</button>
+        ) : (
+          <button className="btn btn-dark" disabled={saving} onClick={() => void save("published")}>{saving ? "保存中…" : "发布"}</button>
+        )}
       </div>
     </div>
   );

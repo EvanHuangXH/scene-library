@@ -20,7 +20,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { data: set } = await sb.from("scene_sets")
     .select("id, code, product_id, designer_id, status, scene_count").eq("id", id).maybeSingle();
   if (!set) return NextResponse.json({ error: "套图不存在或无权访问" }, { status: 404 });
-  if (set.designer_id !== user.id) return NextResponse.json({ error: "只能发布自己的套图" }, { status: 403 });
+
+  // 协作流（0005）：设计师提交审核后由管理员确认发布；管理员可发布任意套图
+  const { data: profile } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (profile?.role !== "admin") {
+    return NextResponse.json({ error: "已提交审核，等待管理员确认发布" }, { status: 403 });
+  }
   if (set.status !== "draft") return NextResponse.json({ error: "仅草稿可发布" }, { status: 409 });
   if (set.scene_count < 1) return NextResponse.json({ error: "至少需要 1 个场景" }, { status: 409 });
 

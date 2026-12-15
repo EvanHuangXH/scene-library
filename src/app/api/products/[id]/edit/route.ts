@@ -25,6 +25,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const nameZh = typeof body.name_zh === "string" ? body.name_zh.trim() : "";
   const category = typeof body.category === "string" ? body.category.trim() : "";
+  const keywords = Array.isArray(body.keywords) ? body.keywords.filter((x): x is string => typeof x === "string").slice(0, 10) : undefined;
+  const zh = Array.isArray(body.zh) ? body.zh.filter((x): x is string => typeof x === "string").slice(0, 10) : undefined;
   if (!name || name.length > 200) return bad("name 必填且不超过 200 字符");
   if (nameZh.length > 30) return bad("name_zh 不超过 30 字符");
   if (!category || category.length > 50) return bad("category 必填且不超过 50 字符");
@@ -32,8 +34,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { data: product, error: ge } = await sb.from("products").select("id").eq("id", id).maybeSingle();
   if (ge || !product) return NextResponse.json({ error: "商品不存在" }, { status: 404 });
 
-  const { error } = await sb.from("products")
-    .update({ name, name_zh: nameZh || null, category }).eq("id", id);
+  const patch: Record<string, unknown> = { name, name_zh: nameZh || null, category };
+  if (keywords !== undefined) patch.keywords = keywords;
+  if (zh !== undefined) patch.zh = zh;
+
+  const { error } = await sb.from("products").update(patch).eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   return NextResponse.json({ ok: true });

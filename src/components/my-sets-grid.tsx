@@ -95,7 +95,7 @@ export function MySetsGrid({ initialCards, initialFilter, isAdmin, totals }: {
                           </>)
                         : (<>
                             <button className="btn btn-sm btn-ghost" onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/sets/${c.id}`); }}>编辑</button>
-                            <button className="btn btn-sm btn-ghost danger" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setStatus(c.id, "trash"); }}>移入回收站</button>
+                            <button className="btn btn-sm btn-ghost danger" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setStatus(c.id, "trash"); }}>{isAdmin ? "移入回收站" : "申请删除"}</button>
                           </>)}
                     </div>
                   </div>

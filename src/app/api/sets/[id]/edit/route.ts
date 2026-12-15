@@ -29,7 +29,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const sb = await createClient();
   const { data: set } = await sb.from("scene_sets").select("id, designer_id").eq("id", id).maybeSingle();
   if (!set) return NextResponse.json({ error: "套图不存在或无权访问" }, { status: 404 });
-  if (set.designer_id !== user.id) return NextResponse.json({ error: "只能编辑自己的套图" }, { status: 403 });
+  // 协作 0005：管理员审核时可编辑任意套图名称
+  const { data: profile } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (set.designer_id !== user.id && profile?.role !== "admin") {
+    return NextResponse.json({ error: "只能编辑自己的套图" }, { status: 403 });
+  }
 
   const { error } = await sb.from("scene_sets")
     .update({ name, name_zh: nameZh || null, format }).eq("id", id);

@@ -22,6 +22,24 @@ export default async function MySetsPage({ searchParams }: { searchParams: Promi
   const { count: totalTrash } = await supabase.from("scene_sets").select("id", { count: "exact", head: true }).eq("designer_id", user.id).eq("status", "trash");
   const total = totalAll ?? 0;
 
+  // 我的下载次数（download_events 表未建时静默为 0）
+  let totalDownloads = 0;
+  try {
+    const myIds = [];
+    for (let off = 0; ; off += 1000) {
+      const { data: ids } = await supabase.from("scene_sets").select("id").eq("designer_id", user.id).range(off, off + 999);
+      if (!ids || ids.length === 0) break;
+      myIds.push(...ids.map((x) => x.id));
+      if (ids.length < 1000) break;
+    }
+    for (let i = 0; i < myIds.length; i += 400) {
+      const chunk = myIds.slice(i, i + 400);
+      const { count } = await supabase.from("download_events")
+        .select("id", { count: "exact", head: true }).in("scene_set_id", chunk);
+      totalDownloads += count ?? 0;
+    }
+  } catch { /* 表未建 */ }
+
   // 当前页（按更新时间倒序；分页渲染避免上千卡片 + 上千签名 URL 拖垮页面）
   const from = (pageNum - 1) * PAGE_SIZE;
   const { data } = await supabase
@@ -47,6 +65,7 @@ export default async function MySetsPage({ searchParams }: { searchParams: Promi
           <div className="mystat"><b>{totalPublished ?? 0}</b><span>已发布</span></div>
           <div className="mystat"><b>{totalDraft ?? 0}</b><span>草稿</span></div>
           <div className="mystat"><b>{totalTrash ?? 0}</b><span>回收站</span></div>
+          <div className="mystat"><b>{totalDownloads}</b><span>下载次数</span></div>
         </div>
         <MySetsGrid
           initialCards={cards}

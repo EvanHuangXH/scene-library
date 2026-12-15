@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { scenesFor, type Scene } from "@/lib/placeholders";
 import { FormatBadge, PsdBadge } from "./badges";
-import { IconArrowLeft, IconDownload, IconCheck, IconX, IconChevronLeft, IconChevronRight, IconLock } from "./icons";
+import { IconArrowLeft, IconDownload, IconCheck, IconX, IconChevronLeft, IconChevronRight } from "./icons";
 import { toast } from "./toast";
 import { presignAndPut, xhrDownload } from "@/lib/upload-client";
 import { RECENT_KEY, type RecentMeta } from "@/lib/recent";
 import type { SceneSetCardData } from "@/lib/cards";
 
-type Props = { card: SceneSetCardData; productId: string; isMine: boolean; scenes: Scene[] | null; psdUrl: string | null };
+type Props = { card: SceneSetCardData; productId: string; isMine: boolean; isAdmin: boolean; scenes: Scene[] | null; psdUrl: string | null };
 
 const PSD_LIMIT = 1024 * 1024 * 1024;
 
@@ -33,7 +33,7 @@ function triggerDownloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, psdUrl }: Props) {
+export function SceneSetDetail({ card, productId, isMine, isAdmin, scenes: realScenes, psdUrl }: Props) {
   // 真实文件（scene_files，服务端已签名）优先；无文件的种子套图用 picsum 占位
   const scenes = realScenes && realScenes.length ? realScenes : scenesFor(card.code, card.scene_count, card.format);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -42,11 +42,21 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, ps
   const psdRef = useRef<HTMLInputElement>(null);
   const [psdBusy, setPsdBusy] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [trashing, setTrashing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editNameZh, setEditNameZh] = useState("");
   const [editFormat, setEditFormat] = useState<"current" | "legacy">("current");
   const [editSaving, setEditSaving] = useState(false);
+
+  // 下载统计（协作 0005）：表未建时接口静默跳过
+  function trackDownload(kind: "sq" | "zip" | "psd") {
+    void fetch("/api/downloads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ set_id: card.id, kind }),
+    }).catch(() => {});
+  }
 
   useEffect(() => {
     try {
@@ -67,7 +77,7 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, ps
 
   function downloadSingle(i: number) {
     const sc = scenes[i];
-    if (sc?.squareDownload) triggerDownloadUrl(sc.squareDownload);
+    if (sc?.squareDownload) { trackDownload("sq"); triggerDownloadUrl(sc.squareDownload); }
     else toast("示例套图无源文件");
   }
 
@@ -75,6 +85,7 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, ps
     const chosen = indices.map((i) => scenes[i]).filter((s): s is Scene => !!s?.squareDownload);
     if (chosen.length === 0) { toast("示例套图无源文件"); return; }
     setZipBusy({ target, label: `0/${chosen.length}` });
+    trackDownload("zip");
     try {
       const { default: JSZip } = await import("jszip");
       const zip = new JSZip();
@@ -130,6 +141,21 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, ps
       toast("发布失败", e instanceof Error ? e.message : "网络错误");
     } finally {
       setPublishing(false);
+    }
+  }
+
+  async function trash() {
+    setTrashing(true);
+    try {
+      const res = await fetch(`/api/sets/${card.id}/trash`, { method: "POST" });
+      const data = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok) { toast("操作失败", String(data.error ?? `HTTP ${res.status}`)); return; }
+      toast("已提交删除申请", "等待管理员确认后才会真正删除");
+      router.refresh();
+    } catch (e) {
+      toast("操作失败", e instanceof Error ? e.message : "网络错误");
+    } finally {
+      setTrashing(false);
     }
   }
 
@@ -201,25 +227,35 @@ export function SceneSetDetail({ card, productId, isMine, scenes: realScenes, ps
           )}
           <div className="scene-actions">
             {psdUrl
-              ? <a className="btn btn-ghost" href={psdUrl}><IconDownload /><span>下载 PSD</span></a>
+              ? <a className="btn btn-ghost" href={psdUrl} onClick={() => trackDownload("psd")}><IconDownload /><span>下载 PSD</span></a>
               : <button className="btn btn-ghost" disabled title="无 PSD"><IconDownload /><span>无 PSD</span></button>}
             <button className="btn btn-dark" disabled={zipBusy !== null} onClick={() => void downloadZip(scenes.map((_, i) => i), "all")}>
               <IconDownload /><span>{zipBusy?.target === "all" ? `打包中 (${zipBusy.label})` : "下载全部场景"}</span>
             </button>
+            {card.status === "draft" && isAdmin && (
+              <button className="btn btn-dark" disabled={publishing} onClick={() => void publish()}>
+                {publishing ? "发布中…" : "发布"}
+              </button>
+            )}
             {isMine && (
               <>
                 <button className="btn btn-ghost" disabled={psdBusy} onClick={() => psdRef.current?.click()}>
                   {psdBusy ? "上传中…" : card.psd_present ? "更换 PSD" : "补传 PSD"}
                 </button>
-                {card.status === "draft" && (
-                  <button className="btn btn-dark" disabled={publishing} onClick={() => void publish()}>
-                    {publishing ? "发布中…" : "发布"}
+                {card.status === "draft" && !isAdmin && (
+                  <span className="btn btn-ghost" style={{ opacity: 0.7 }} title="已提交审核，管理员确认后发布">待审核</span>
+                )}
+                {card.status !== "trash" && (
+                  <button className="btn btn-ghost danger" disabled={trashing} onClick={() => void trash()}>
+                    {trashing ? "提交中…" : "申请删除"}
                   </button>
                 )}
-                <button className="btn btn-ghost" disabled={editing} onClick={startEdit}>编辑</button>
+                {card.status === "trash" && (
+                  <span className="btn btn-ghost" style={{ opacity: 0.7 }}>已申请删除，待管理员确认</span>
+                )}
               </>
             )}
-            {!isMine && <button className="btn btn-ghost" disabled title="仅作者可编辑"><IconLock />编辑</button>}
+            {(isMine || isAdmin) && <button className="btn btn-ghost" disabled={editing} onClick={startEdit}>编辑</button>}
             <input
               ref={psdRef} type="file" hidden accept=".psd"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPsd(f); e.target.value = ""; }}
