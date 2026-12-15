@@ -82,6 +82,29 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
         (p.name ?? "").toLowerCase().includes(q) ||
         (p.name_zh ?? "").toLowerCase().includes(q)).slice(0, 10);
   const selectedProduct = products.find((p) => p.id === productId);
+  const [creatingSku, setCreatingSku] = useState(false);
+
+  // 新 SKU：自动创建商品（品类=待定，管理员审核时完善）
+  async function createProductBySku(sku: string) {
+    if (!sku.trim()) return;
+    setCreatingSku(true);
+    try {
+      const res = await fetch("/api/products/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sku: sku.trim(), name: name.trim() || sku.trim() }),
+      });
+      const data = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok) { toast("创建商品失败", String(data.error ?? `HTTP ${res.status}`)); return; }
+      setProductId(String(data.id));
+      setSkuQuery("");
+      toast("已创建新商品", "品类暂为「待定」，管理员审核时会完善");
+    } catch (e) {
+      toast("创建商品失败", e instanceof Error ? e.message : "网络错误");
+    } finally {
+      setCreatingSku(false);
+    }
+  }
 
   const itemsRef = useRef<Item[]>([]);
   itemsRef.current = items;
@@ -297,7 +320,15 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
                       <span>{p.name_zh || p.name}</span>
                     </button>
                   ))
-                : <div className="upw-suggest-empty">没有匹配的商品 —— 请先联系管理员创建该 SKU 商品</div>}
+                : (
+                    <button
+                      type="button" className="upw-suggest-item upw-suggest-new"
+                      disabled={creatingSku}
+                      onClick={() => void createProductBySku(skuQuery)}
+                    >
+                      {creatingSku ? "创建中…" : `以新 SKU「${skuQuery.trim()}」创建商品并继续`}
+                    </button>
+                  )}
             </div>
           )}
         </label>

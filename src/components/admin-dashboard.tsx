@@ -37,6 +37,7 @@ export function AdminDashboard({ drafts, trash, stats, adminName }: {
         <div className="adm-title">{r.name_zh || r.name}<span className="mono"> {r.code}</span></div>
         <div className="adm-sub">
           SKU <span className="mono">{r.products?.code ?? "-"}</span>
+          {r.products?.category === "待定" && <span className="badge-warn">品类待定</span>}
           <span className="sep">·</span>设计师 <b>{r.profiles?.name ?? "-"}</b>
           <span className="sep">·</span>{r.scene_count} 个场景
           <span className="sep">·</span>{shortDate(r.updated_at)}

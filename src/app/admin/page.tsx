@@ -6,7 +6,7 @@ import { AdminDashboard } from "@/components/admin-dashboard";
 export type ReviewRow = {
   id: string; code: string; name: string; name_zh: string | null; scene_count: number;
   updated_at: string; status: string; designer_id: string;
-  products: { code: string } | null; profiles: { name: string } | null;
+  products: { code: string; category: string } | null; profiles: { name: string } | null;
 };
 export type DesignerStat = {
   id: string; name: string; email: string; published: number; draft: number; trash: number; downloads: number;
@@ -18,14 +18,14 @@ export default async function AdminPage() {
 
   // 待审核：全部草稿（admin RLS 可见他人 draft）
   const { data: drafts } = await sb.from("scene_sets")
-    .select("id, code, name, name_zh, scene_count, updated_at, status, designer_id, products(code), profiles(name)")
+    .select("id, code, name, name_zh, scene_count, updated_at, status, designer_id, products(code, category), profiles(name)")
     .eq("status", "draft")
     .order("updated_at", { ascending: false })
     .range(0, 199);
 
   // 删除请求：回收站里的他人套图（设计师发起，待批准/拒绝）
   const { data: trash } = await sb.from("scene_sets")
-    .select("id, code, name, name_zh, scene_count, updated_at, status, designer_id, products(code), profiles(name)")
+    .select("id, code, name, name_zh, scene_count, updated_at, status, designer_id, products(code, category), profiles(name)")
     .eq("status", "trash")
     .neq("designer_id", profile.id)
     .order("updated_at", { ascending: false })

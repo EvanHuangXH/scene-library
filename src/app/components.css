@@ -507,3 +507,6 @@
 .adm-invite p { font-size: 13px; color: var(--text-2); }
 .adm-invite .upw-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .adm-invite input { padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface-1); color: var(--text-1); font-size: 14px; }
+.upw-suggest-new { color: var(--text-1); font-weight: 600; }
+.upw-suggest-new:hover { background: var(--surface-2); }
+.badge-warn { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; background: #FFF4E0; color: #9A6B00; border: 1px solid #F0D9A8; }
