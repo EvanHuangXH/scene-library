@@ -57,7 +57,7 @@ export default async function HomePage() {
           <RevealScope>
             <div className="cat-grid">
               {categories.map((c) => (
-                <Link key={c.category} className="cat-card reveal" data-cat={c.category} href={`/search?q=${encodeURIComponent(c.category)}`}>
+                <Link key={c.category} className="cat-card reveal" data-cat={c.category} href={`/search?category=${encodeURIComponent(c.category)}`}>
                   <div className={`cat-media${catCover.get(c.category) ? "" : " no-cover"}`}>
                     {catCover.get(c.category)
                       ? <img src={catCover.get(c.category)!} alt={c.category} loading="lazy" />
