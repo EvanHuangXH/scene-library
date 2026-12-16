@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "./toast";
 import { shortDate } from "@/lib/placeholders";
+import { CategoryManager } from "./category-manager";
 import type { ReviewRow, DesignerStat } from "@/app/admin/page";
 
-type Tab = "review" | "delete" | "stats" | "invite";
+type Tab = "review" | "delete" | "stats" | "cats" | "invite";
 
 export function AdminDashboard({ drafts, trash, stats, adminName }: {
   drafts: ReviewRow[]; trash: ReviewRow[]; stats: DesignerStat[]; adminName: string;
@@ -57,6 +58,7 @@ export function AdminDashboard({ drafts, trash, stats, adminName }: {
         <button className={`mytab ${tab === "review" ? "is-on" : ""}`} onClick={() => setTab("review")}>待审核<span className="mytab-count">{drafts.length}</span></button>
         <button className={`mytab ${tab === "delete" ? "is-on" : ""}`} onClick={() => setTab("delete")}>删除请求<span className="mytab-count">{trash.length}</span></button>
         <button className={`mytab ${tab === "stats" ? "is-on" : ""}`} onClick={() => setTab("stats")}>设计师统计</button>
+        <button className={`mytab ${tab === "cats" ? "is-on" : ""}`} onClick={() => setTab("cats")}>品类管理</button>
         <button className={`mytab ${tab === "invite" ? "is-on" : ""}`} onClick={() => setTab("invite")}>邀请设计师</button>
       </div>
 
@@ -110,6 +112,8 @@ export function AdminDashboard({ drafts, trash, stats, adminName }: {
           <p className="adm-note">下载次数需在 Supabase SQL Editor 执行 supabase/migrations/0005_collab.sql 后开始累计。</p>
         </div>
       )}
+
+      {tab === "cats" && <CategoryManager />}
 
       {tab === "invite" && <InviteForm adminName={adminName} />}
     </div>

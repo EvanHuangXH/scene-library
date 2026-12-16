@@ -518,3 +518,11 @@
 .spp-rows { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .spp-row { display: flex; gap: 10px; align-items: baseline; }
 .spp-row span { color: var(--text-2); min-width: 130px; }
+/* 品类管理 */
+.adm-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.adm-search { flex: 1; max-width: 360px; padding: 8px 12px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface-1); color: var(--text-1); font-size: 14px; }
+.adm-prods { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0; border-top: 1px dashed var(--border-soft); }
+.adm-prod-row { display: flex; align-items: center; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.adm-prod-name { color: var(--text-2); flex: 1; min-width: 160px; }
+.adm-move-input { padding: 4px 8px; border: 1px solid var(--border-soft); border-radius: 6px; background: var(--surface-1); color: var(--text-1); font-size: 13px; width: 160px; }
+.adm-row { flex-wrap: wrap; }
