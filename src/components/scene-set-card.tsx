@@ -13,8 +13,13 @@ export function SceneSetCard({ set }: { set: SceneSetCardData }) {
           ? <img
               src={set.cover_url}
               onError={(e) => {
-                // 签名过期/缩略图缺失 → 中性无封面占位（绝不显示与产品无关的随机图）
+                // 首次失败先重试一次（R2 瞬时网络抖动很常见）；仍失败才回退无封面占位
                 const t = e.currentTarget;
+                if (!t.dataset.retried) {
+                  t.dataset.retried = "1";
+                  setTimeout(() => { t.src = ""; setTimeout(() => { t.src = set.cover_url!; }, 100); }, 1200);
+                  return;
+                }
                 t.style.display = "none";
                 const p = t.parentElement;
                 if (p) p.classList.add("no-cover");
