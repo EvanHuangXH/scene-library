@@ -227,7 +227,7 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
   }
 
   async function save(status: "draft" | "published") {
-    let pid = productId;
+    let pid: string | null = productId || null;
     // 自动创建：SKU 框里有内容但还没选商品 → 先以该 SKU 建商品（品类待定，管理员审核完善）
     if (!pid && skuQuery.trim()) {
       pid = await createProductBySku(skuQuery.trim());
