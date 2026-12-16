@@ -5,6 +5,7 @@ import { withCovers, firstThumbKeys, presignCover } from "@/lib/covers";
 import { SceneSetCard } from "@/components/scene-set-card";
 import { RevealScope } from "@/components/reveal";
 import { RecentViewed } from "@/components/recent-viewed";
+import { CategoryCovers } from "@/components/category-covers";
 import { IconSearch } from "@/components/icons";
 
 export default async function HomePage() {
@@ -56,7 +57,7 @@ export default async function HomePage() {
           <RevealScope>
             <div className="cat-grid">
               {categories.map((c) => (
-                <Link key={c.category} className="cat-card reveal" href={`/search?q=${encodeURIComponent(c.category)}`}>
+                <Link key={c.category} className="cat-card reveal" data-cat={c.category} href={`/search?q=${encodeURIComponent(c.category)}`}>
                   <div className={`cat-media${catCover.get(c.category) ? "" : " no-cover"}`}>
                     {catCover.get(c.category)
                       ? <img src={catCover.get(c.category)!} alt={c.category} loading="lazy" />
@@ -70,6 +71,7 @@ export default async function HomePage() {
               ))}
             </div>
           </RevealScope>
+          <CategoryCovers categories={categories.map((c) => c.category)} />
         </div>
       </section>
 
