@@ -104,12 +104,13 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
   const suggestions = [...localMatches, ...remoteResults]
     .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
     .slice(0, 10);
-  const selectedProduct = products.find((p) => p.id === productId) ?? remoteResults.find((p) => p.id === productId);
   const [creatingSku, setCreatingSku] = useState(false);
+  const [createdProduct, setCreatedProduct] = useState<WizardProduct | null>(null);
+  const selectedProduct = products.find((p) => p.id === productId) ?? remoteResults.find((p) => p.id === productId) ?? createdProduct;
 
-  // 新 SKU：自动创建商品（品类=待定，管理员审核时完善）
-  async function createProductBySku(sku: string) {
-    if (!sku.trim()) return;
+  // 新 SKU：自动创建商品（品类=待定，管理员审核时完善）。返回商品 id，失败返回 null
+  async function createProductBySku(sku: string): Promise<string | null> {
+    if (!sku.trim()) return null;
     setCreatingSku(true);
     try {
       const res = await fetch("/api/products/create", {
@@ -118,12 +119,15 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
         body: JSON.stringify({ sku: sku.trim(), name: name.trim() || sku.trim() }),
       });
       const data = await res.json().catch(() => ({} as Record<string, unknown>));
-      if (!res.ok) { toast("创建商品失败", String(data.error ?? `HTTP ${res.status}`)); return; }
-      setProductId(String(data.id));
-      setSkuQuery("");
+      if (!res.ok) { toast("创建商品失败", String(data.error ?? `HTTP ${res.status}`)); return null; }
+      const id = String(data.id);
+      setProductId(id);
+      setCreatedProduct({ id, code: sku.trim(), name: name.trim() || sku.trim(), name_zh: null, default_format: "current" });
       toast("已创建新商品", "品类暂为「待定」，管理员审核时会完善");
+      return id;
     } catch (e) {
       toast("创建商品失败", e instanceof Error ? e.message : "网络错误");
+      return null;
     } finally {
       setCreatingSku(false);
     }
@@ -223,7 +227,13 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
   }
 
   async function save(status: "draft" | "published") {
-    if (!productId) { toast("请选择商品"); return; }
+    let pid = productId;
+    // 自动创建：SKU 框里有内容但还没选商品 → 先以该 SKU 建商品（品类待定，管理员审核完善）
+    if (!pid && skuQuery.trim()) {
+      pid = await createProductBySku(skuQuery.trim());
+      if (!pid) { toast("请选择商品或输入有效 SKU"); return; }
+    }
+    if (!pid) { toast("请选择商品"); return; }
     if (!name.trim()) { toast("请填写名称"); return; }
     if (items.length === 0) { toast("请先拖入方图"); return; }
     if (items.some((i) => i.status !== "done")) { toast("有图片未上传完成", "失败或进行中的请重试/移除"); return; }
@@ -235,7 +245,7 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           setId, name: name.trim(), name_zh: nameZh.trim() || null,
-          product_id: productId, format, status,
+          product_id: pid, format, status,
           items: items.map((i) => ({ seq: i.seq, key: i.key, filename: i.filename, width: i.width, height: i.height, size: i.file.size })),
           psd: psd ? { key: psd.key, filename: psd.filename, size: psd.size } : null,
         }),
@@ -331,6 +341,9 @@ export function UploadWizard({ products, role = "admin" }: { products: WizardPro
             onFocus={() => setSkuFocus(true)}
             onBlur={() => setTimeout(() => setSkuFocus(false), 200)}
           />
+          {q && !productId && !searching && (
+            <div className="upw-suggest-hint">库中未找到「{skuQuery.trim()}」——点「提交审核」时将自动以该 SKU 创建商品</div>
+          )}
           {skuFocus && !productId && q && (
             <div className="upw-suggest">
               {suggestions.length
