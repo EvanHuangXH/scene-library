@@ -21,7 +21,7 @@ const EXCLUDE_DIR = /9[：:]16|psd|图标|字体|设计图|尺寸|订单模板|�
 // 2000 系（2000/2000A/2000-new/2000x2000/2000_2000x2000/4.2000…）、1000 系、1：1 系、上架图系、
 // 场景系（场景/场景图/1-场景图/场景1-1…）、方版、橱窗图、所见所得、白底图、拍摄原图、法/西（外语版）、mockup
 const SCENE_DIR = /场景|^2000|^1000(?!psd)|^200(?!\d)|^4\.2000|^1[：:\-－]\s*1|上架|方版|橱窗|所见所得|白底|拍摄原图|^[法西德意]$|mockup/i;
-const EXCLUDE_FILE = /广告|卖点|授权|说明|尺寸|颜色|订单|模板|首图|封面|细节|展示|指示/i;
+const EXCLUDE_FILE = /广告|卖点|授权|说明|尺寸|颜色|订单|模板|首图|封面|细节|展示|指示|款式/i;
 
 function walk(dir, out, relDir, depth) {
   if (depth > 5) return;
@@ -34,7 +34,7 @@ function walk(dir, out, relDir, depth) {
     if (st.isDirectory()) {
       if (EXCLUDE_DIR.test(e)) continue;
       walk(p, out, relDir + "/" + e, depth + 1);
-    } else if (IMG.test(e)) out.push({ path: p, rel: relDir + "/" + e });
+    } else if (IMG.test(e) && !/^\./.test(e)) out.push({ path: p, rel: relDir + "/" + e });
   }
 }
 function sceneNo(name) {
