@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { cardSelect, mapCardRow } from "@/lib/cards";
-import { withCovers, firstThumbKeys } from "@/lib/covers";
-import { presignGet } from "@/lib/r2";
+import { withCovers, firstThumbKeys, presignCover } from "@/lib/covers";
 import { SceneSetCard } from "@/components/scene-set-card";
 import { RevealScope } from "@/components/reveal";
 import { RecentViewed } from "@/components/recent-viewed";
@@ -21,12 +20,15 @@ export default async function HomePage() {
     covers = (coverRows ?? []) as { category: string; set_id: string }[];
   } catch { /* RPC 未部署，品类区暂时为空 */ }
 
-  const catThumbs = await firstThumbKeys(covers.map((c) => c.set_id));
+  // 只给前 100 个热门品类签名封面（1000 张签名的 CPU 与 30MB 图片载荷是页面/浏览器卡顿主因）
+  const topCats = new Set(categories.slice(0, 100).map((c) => c.category));
+  const catThumbs = await firstThumbKeys(covers.filter((c) => topCats.has(c.category)).map((c) => c.set_id));
   const catCover = new Map<string, string>();
-  for (const c of covers) {
+  await Promise.all(covers.map(async (c) => {
+    if (!topCats.has(c.category)) return;
     const thumb = catThumbs.get(c.set_id);
-    if (thumb) catCover.set(c.category, await presignGet(thumb));
-  }
+    if (thumb) catCover.set(c.category, await presignCover(thumb));
+  }));
 
   const { data: recent } = await supabase
     .from("scene_sets").select(cardSelect)
