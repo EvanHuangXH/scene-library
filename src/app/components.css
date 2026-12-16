@@ -511,3 +511,10 @@
 .upw-suggest-new:hover { background: var(--surface-2); }
 .badge-warn { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; background: #FFF4E0; color: #9A6B00; border: 1px solid #F0D9A8; }
 .upw-suggest-hint { margin-top: 6px; font-size: 12px; color: var(--text-3); }
+/* 审核：套图页内嵌商品信息面板 */
+.scene-product-panel { margin: 16px 0 8px; padding: 14px 16px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface-1); display: flex; flex-direction: column; gap: 10px; }
+.spp-head { display: flex; align-items: baseline; gap: 10px; font-size: 14px; }
+.spp-head .mono { font-size: 12px; color: var(--text-2); }
+.spp-rows { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.spp-row { display: flex; gap: 10px; align-items: baseline; }
+.spp-row span { color: var(--text-2); min-width: 130px; }

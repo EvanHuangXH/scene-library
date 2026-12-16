@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/auth";
-import { mapCardRow, type SceneSetCardData } from "@/lib/cards";
+import { mapCardRow, type SceneSetCardData, type Product } from "@/lib/cards";
 import { presignGet, presignDownload } from "@/lib/r2";
 import type { Scene } from "@/lib/placeholders";
 import { SceneSetDetail } from "@/components/scene-set-detail";
@@ -9,6 +9,7 @@ export default async function SceneSetPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const supabase = await createClient();
   const { user, profile } = await getUser();
+  const isAdmin = profile?.role === "admin";
   const { data } = await supabase
     .from("scene_sets")
     .select("id, code, name, name_zh, format, scene_count, psd_present, status, updated_at, product_id, designer_id, products(name, name_zh), profiles(name)")
@@ -18,7 +19,15 @@ export default async function SceneSetPage({ params }: { params: Promise<{ id: s
   }
   const card: SceneSetCardData = mapCardRow(data);
   const isMine = user != null && data.designer_id === user.id;
-  const isAdmin = profile?.role === "admin";
+
+  // 审核用：管理员在套图页直接编辑商品（品类/关键词/名称），无需跳转商品页
+  let product: Product | null = null;
+  if (isAdmin) {
+    const { data: prod } = await supabase.from("products")
+      .select("id, sku, code, name, name_zh, category, default_format, keywords, zh, historical_skus, historical_names, active, created_at")
+      .eq("id", data.product_id).maybeSingle();
+    product = (prod ?? null) as Product | null;
+  }
 
   // 真实文件（scene_files）优先：每张 sq 双签名（inline 展示 + attachment 下载，Phase 5 设计 §3.1）
   const { data: files } = await supabase
@@ -51,7 +60,7 @@ export default async function SceneSetPage({ params }: { params: Promise<{ id: s
   return (
     <main>
       <div className="wrap">
-        <SceneSetDetail card={card} productId={data.product_id} isMine={isMine} isAdmin={isAdmin} scenes={scenes} psdUrl={psdUrl} />
+        <SceneSetDetail card={card} productId={data.product_id} isMine={isMine} isAdmin={isAdmin} scenes={scenes} psdUrl={psdUrl} product={product} />
       </div>
     </main>
   );

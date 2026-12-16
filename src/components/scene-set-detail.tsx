@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { scenesFor, type Scene } from "@/lib/placeholders";
 import { FormatBadge, PsdBadge } from "./badges";
+import { ProductEdit } from "./product-edit";
 import { IconArrowLeft, IconDownload, IconCheck, IconX, IconChevronLeft, IconChevronRight } from "./icons";
 import { toast } from "./toast";
 import { presignAndPut, xhrDownload } from "@/lib/upload-client";
 import { RECENT_KEY, type RecentMeta } from "@/lib/recent";
-import type { SceneSetCardData } from "@/lib/cards";
+import type { SceneSetCardData, Product } from "@/lib/cards";
 
-type Props = { card: SceneSetCardData; productId: string; isMine: boolean; isAdmin: boolean; scenes: Scene[] | null; psdUrl: string | null };
+type Props = { card: SceneSetCardData; productId: string; isMine: boolean; isAdmin: boolean; scenes: Scene[] | null; psdUrl: string | null; product?: Product | null };
 
 const PSD_LIMIT = 1024 * 1024 * 1024;
 
@@ -33,7 +34,7 @@ function triggerDownloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export function SceneSetDetail({ card, productId, isMine, isAdmin, scenes: realScenes, psdUrl }: Props) {
+export function SceneSetDetail({ card, productId, isMine, isAdmin, scenes: realScenes, psdUrl, product }: Props) {
   // 真实文件（scene_files，服务端已签名）优先；无文件的种子套图用 picsum 占位
   const scenes = realScenes && realScenes.length ? realScenes : scenesFor(card.code, card.scene_count, card.format);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -263,6 +264,22 @@ export function SceneSetDetail({ card, productId, isMine, isAdmin, scenes: realS
           </div>
         </div>
       </div>
+
+      {isAdmin && product && (
+        <div className="scene-product-panel">
+          <div className="spp-head">
+            <b>商品信息</b>
+            <span className="mono">SKU {product.code}</span>
+          </div>
+          <div className="spp-rows">
+            <div className="spp-row"><span>品类（首页显示名）</span><b>{product.category}</b></div>
+            <div className="spp-row"><span>商品名称</span><b>{product.name}</b></div>
+            <div className="spp-row"><span>英文关键词</span><b>{(product.keywords ?? []).join(", ") || "—"}</b></div>
+            <div className="spp-row"><span>中文关键词</span><b>{(product.zh ?? []).join("，") || "—"}</b></div>
+          </div>
+          <ProductEdit product={product} />
+        </div>
+      )}
 
       <div className="gallery-toolbar">
         <div className="gallery-label"><b>{card.scene_count}</b> 个场景 · 仅展示 <b>1:1 方形</b></div>
